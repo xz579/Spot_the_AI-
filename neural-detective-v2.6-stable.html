@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Detective - AI Detection Game</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        body { font-family: 'JetBrains Mono', monospace; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Lucide React Icons (inline SVG components)
+        const Clock = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12,6 12,12 16,14"/>
+            </svg>
+        );
+
+        const Lock = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <circle cx="12" cy="16" r="1"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+        );
+
+        const Brain = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 2a6 6 0 0 0-6 6c0 1-1 2-2 2s-2-1-2-2c0-4.4 3.6-8 8-8s8 3.6 8 8c0 1-1 2-2 2s-2-1-2-2a6 6 0 0 0-6-6Z"/>
+                <path d="M12 22a6 6 0 0 1-6-6c0-1-1-2-2-2s-2 1-2 2c0 4.4 3.6 8 8 8s8-3.6 8-8c0-1-1-2-2-2s-2 1-2 2a6 6 0 0 1-6 6Z"/>
+            </svg>
+        );
+
+        const Target = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <circle cx="12" cy="12" r="10"/>
+                <circle cx="12" cy="12" r="6"/>
+                <circle cx="12" cy="12" r="2"/>
+            </svg>
+        );
+
+        const AlertTriangle = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+        );
+
+        const Zap = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polygon points="13,2 3,14 12,14 11,22 21,10 12,10 13,2"/>
+            </svg>
+        );
+
+        const Shield = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+        );
+
+        const Star = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26 12,2"/>
+            </svg>
+        );
+
+        const Binary = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="14" y="14" width="4" height="6" rx="2"/>
+                <rect x="6" y="4" width="4" height="6" rx="2"/>
+                <path d="M6 20h4"/>
+                <path d="M14 10h4"/>
+                <path d="M6 14h2v6"/>
+                <path d="M14 4h2v6"/>
+            </svg>
+        );
+
+        const Activity = ({ size = 24, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <polyline points="22,12 18,12 15,21 9,3 6,12 2,12"/>
+            </svg>
+        );
+
+        // ========== PASSAGE DATABASE ==========
+        const passageDatabase = [
+            { id: 1, difficulty: 'beginner', model: 'chatgpt', topic: 'Jellyfish', 
+                human: 'Jellyfish, also known as sea jellies or simply jellies, are the medusa-phase of certain gelatinous members of the subphylum Medusozoa, which is a major part of the phylum Cnidaria. Jellyfish are mainly free-swimming marine animals, although a few are anchored to the seabed by stalks rather than being motile. They are made of an umbrella-shaped main body made of mesoglea, known as the bell, and a collection of trailing tentacles on the underside.', 
+                ai: 'In today’s world, it is important to note that jellyfish are fascinating creatures that play a vital role in marine life. Moreover, they are composed mostly of water, which makes them look both simple and remarkable. Jellyfish are shaped like bells, and in addition, they use their tentacles for stinging and catching food. Overall, jellyfish are essential organisms that demonstrate the significance of nature’s balance.' },
+            { id: 2, difficulty: 'beginner', model: 'chatgpt', topic: 'Photosynthesis', 
+                human: 'Most life on Earth depends on photosynthesis. The process is carried out by plants, algae, and some types of bacteria, which capture energy from sunlight to produce oxygen (O2) and chemical energy stored in glucose (a sugar). Herbivores then obtain this energy by eating plants, and carnivores obtain it by eating herbivores.\n\nDuring photosynthesis, plants take in carbon dioxide (CO2) and water (H2O) from the air and soil. Within the plant cell, the water is oxidized, meaning it loses electrons, while the carbon dioxide is reduced, meaning it gains electrons. This transforms the water into oxygen and the carbon dioxide into glucose. The plant then releases the oxygen back into the air, and stores energy within the glucose molecules.', 
+                ai: 'It is important to recognize that photosynthesis is a vital process that supports nearly all life on Earth. Moreover, plants, algae, and certain bacteria use sunlight, carbon dioxide, and water to create glucose, which is an essential form of energy. In addition, this process produces oxygen, which is a critical resource for animals and humans. Furthermore, photosynthesis demonstrates the remarkable balance that exists in nature, because it both fuels the growth of plants and provides breathable air. Overall, by understanding photosynthesis, we can better appreciate the significance of green spaces and the crucial role they play in maintaining environmental stability and human health.' },
+            { id: 3, difficulty: 'beginner', model: 'chatgpt', topic: 'Algorithm', 
+                human: 'An algorithm is a set of instructions that is designed to accomplish a task. Algorithms usually take one or more inputs, run them systematically through a series of steps, and provide one or more outputs. Algorithms are typically associated with computing and are an essential element of computer programming. \n\nAlgorithms can be used to accomplish a variety of computational tasks, such as performing calculations or finding information in databases. \n\nAlgorithms can be created and used outside of computer programming as well. They can be executed manually by people or executed automatically by machines: consider performing long division manually on paper versus using a calculator to do the same operation. Users do not need to understand the inner workings of algorithms in order to use them. In fact, many algorithms used by companies are closely guarded secrets, blocking users from seeing exactly how they work.', 
+                ai: 'It is important to understand that an algorithm is a fundamental concept in both mathematics and computer science. Moreover, an algorithm can be described as a clear and step-by-step set of instructions that are used to solve a problem or perform a task. In addition, algorithms are applied in many areas of everyday life, including sorting numbers, searching for information online, or even giving directions on a map. Furthermore, algorithms are a crucial tool because they provide consistency and efficiency when dealing with complex information. They are not limited to computers but can also be found in cooking recipes or assembly manuals. Overall, algorithms are a remarkable example of how logical thinking and structured processes can help both humans and machines achieve important outcomes.'},
+            { id: 4, difficulty: 'beginner', model: 'chatgpt', topic: 'Supply and Demand', 
+                human: 'The law of supply and demand compares supplier preferences (i.e. supply) with consumer preferences (i.e. demand). All else being equal, supply rises while demand declines as the price increases. Levels of supply and demand for varying prices can be plotted on a graph as curves, and the intersection of these curves marks the equilibrium or market-clearing price at which demand equals supply and represents the process of price discovery in the marketplace.', 
+                ai: 'It is important to realize that supply and demand is a crucial principle in economics. Moreover, when demand for a product is high and supply is low, prices generally increase. In addition, when supply is high and demand is low, prices tend to decrease. Furthermore, this simple rule is an essential concept that explains how markets operate. Overall, supply and demand is a remarkable foundation for understanding economic systems.' },
+            { id: 5, difficulty: 'beginner', model: 'chatgpt', topic: 'The Water Cycle', 
+                human: 'The water cycle describes the continuous movement of water within the Earth and atmosphere. Water moves naturally, but humans also have a big role in the modern water cycle. This is a complex process involving pools and fluxes. \n\nPools: When talking about the water cycle, a pool refers to the many forms and places where water is stored. This includes a \'pool\' of water like a lake or a swimming \'pool,\' but also refers to things like water vapor in the atmosphere or ice in a glacier. \n\nFluxes: These are the ways that water moves between the pools, including state changes like evaporation or condensation.', 
+                ai: 'It is important to understand that the water cycle is a crucial process that allows water to move continuously on Earth. Moreover, this cycle begins with evaporation, where water from oceans, rivers, and lakes turns into vapor. In addition, the vapor rises into the atmosphere, cools, and condenses into clouds. Furthermore, when the droplets become heavy, precipitation such as rain or snow occurs. This water either flows back into bodies of water or seeps into the ground. Overall, the water cycle is a remarkable system that demonstrates the significance of balance in nature.' },
+            { id: 6, difficulty: 'beginner', model: 'claude', topic: 'Phases of the Moon', 
+                human: 'In our entire solar system, the only object that shines with its own light is the Sun. That light always beams onto Earth and Moon from the direction of the Sun, illuminating half of our planet in its orbit and reflecting off the surface of the Moon to create moonlight. Sometimes the entire face of the Moon glows brightly. Other times we see only a thin crescent of light. Sometimes the Moon seems to disappear. These shifts are called Moon phases. \n\nThe eight lunar phases are, in order: new Moon, waxing crescent, first quarter, waxing gibbous, full Moon, waning gibbous, third quarter, and waning crescent. The cycle repeats about once a month (every 29.5 days). \n\nLike Earth, the Moon has a day side and a night side, which change as the Moon rotates. The Sun always illuminates half of the Moon while the other half remains dark, but how much we are able to see of that illuminated half changes as the Moon travels through its orbit."', 
+                ai: 'The moon undergoes a fascinating cycle of phases that generally takes approximately 29.5 days to complete. It\'s worth noting that these phases result from the changing angles between the Earth, moon, and sun. \n\nThe primary phases include:\n- New Moon: The moon appears completely dark from Earth\'s perspective\n- Waxing Crescent: A thin sliver becomes visible on the right side\n- First Quarter: Half of the moon\'s surface is illuminated\n- Waxing Gibbous: More than half but not fully illuminated\n- Full Moon: The entire face appears bright and complete\n- Waning Gibbous: The illumination begins to decrease\n- Last Quarter: Again, half illuminated but on the opposite side\n- Waning Crescent: A thin sliver remains before returning to new moon\n\nImportantly, these phases occur due to the moon\'s orbital position relative to Earth and the sun. The moon doesn\'t actually change shape—rather, we observe different portions of its illuminated surface. That said, atmospheric conditions and geographic location can often affect visibility.' },
+            { id: 7, difficulty: 'beginner', model: 'claude', topic: 'Plate Tectonics', 
+                human: 'Plate tectonics has revolutionized the way we view large features on the surface of the Earth. Earth’s internal processes were previously thought to operate in a vertical fashion, with continents, oceans, and mountain ranges bobbing up and down, without much sideways movement. But the acceptance of continental drift and other evidence for large lateral motions changed all that. Now it’s understood that Earth’s internal processes can move large plates of Earth’s outer shell great horizontal distances. Plate tectonics thus provides “the big picture” of geology; it explains how mountain ranges, earthquakes, volcanoes, shorelines, and other features tend to form where the moving plates interact along their boundaries.', 
+                ai: 'It\'s important to understand that Earth\'s surface consists of several large plates that constantly move, though typically at extremely slow rates. Generally speaking, these tectonic plates shift approximately 2-4 centimeters per year. \n\nThe main types of plate boundaries include:\n\n- Divergent boundaries: where plates move apart\n- Convergent boundaries: where plates collide\n- Transform boundaries: where plates slide past each other\n\nNotably, this movement causes various geological phenomena. That said, earthquakes and volcanic activity often occur at these boundary zones. It\'s worth mentioning that mountain ranges typically form when plates converge and push upward. In many cases, these processes shape our planet\'s surface over millions of years.' },
+            { id: 8, difficulty: 'beginner', model: 'claude', topic: 'Herd Immunity', 
+                human: 'Herd immunity means that enough people in a group or area have achieved immunity (protection) against a virus or other infectious agent to make it very difficult for the infection to spread. Immunity happens in multiple ways: through natural infection, vaccination or passive transfer. Vaccination is the best way.\n\nEvery person who has immunity makes it harder for the infection to spread to other people. If you\'re vaccinated, it\'ll be harder for the virus to use you to infect other people or to mutate into a new variant. Higher numbers of immune people are needed to stop the spread if a virus is very infectious. \n\nHerd immunity may also be called community immunity or population immunity.', 
+                ai: 'It\'s essential to recognize that herd immunity occurs when a sufficient percentage of a population becomes immune to a disease, thereby protecting vulnerable individuals who cannot be vaccinated. Generally, this threshold typically ranges from approximately 70-95% depending on the disease\'s contagiousness.\n\nThe primary ways herd immunity develops include:\n\n- Vaccination: the preferred method for achieving immunity\n- Natural infection: though this approach carries significant risks\n\nImportantly, diseases with higher transmission rates require greater vaccination coverage. That said, some individuals cannot receive vaccines due to medical conditions. It\'s worth noting that herd immunity essentially creates a protective barrier around these vulnerable populations, effectively reducing disease transmission throughout the community.' },
+            { id: 9, difficulty: 'beginner', model: 'claude', topic: 'Gravity', 
+                human: 'Gravity is the force of fundamental attraction between all things that have mass or energy. It feels powerful to us in our daily lives, but it is by far the weakest of the four known forces in nature. The strong force is the strongest of the forces and it binds nuclei together. The electromagnetic force is the next strongest and governs almost our entire existence from chemistry to our sense of touch and all the properties of light. The weak force is much weaker than electromagnetism and causes certain nuclei to fall apart. Gravity is also the only force that is not part of the Standard Model of Particle Physics.', 
+                ai: 'It\'s crucial to understand that gravity is a fundamental force that causes all objects with mass to attract each other. Generally speaking, the strength of gravitational pull typically depends on two key factors.\n\nThe primary factors affecting gravity include:\n\n- Mass of objects: larger objects exert stronger gravitational forces\n- Distance between objects: greater distances result in weaker attraction\n\nNotably, Earth\'s gravity consistently pulls objects downward at approximately 9.8 meters per second squared. That said, this force also keeps planets in orbit around the sun. It\'s worth mentioning that without gravity, our entire solar system would simply drift apart into space, making life virtually impossible.' },
+            { id: 10, difficulty: 'beginner', model: 'claude', topic: 'Recycling', 
+                human: 'Recycling is the process of converting waste materials into new materials and objects. This concept often includes the recovery of energy from waste materials. The recyclability of a material depends on its ability to reacquire the properties it had in its original state. It is an alternative to "conventional" waste disposal that can save material and help lower greenhouse gas emissions. It can also prevent the waste of potentially useful materials and reduce the consumption of fresh raw materials, reducing energy use, air pollution (from incineration) and water pollution (from landfilling).', 
+                ai: 'It\'s important to note that recycling involves converting waste materials into new products, thereby reducing landfill waste. Generally, most communities typically accept several categories of recyclables.\n\nCommon recyclable materials include:\n\n- Paper products: newspapers, magazines, cardboard\n- Plastics: bottles, containers with specific recycling codes\n- Metals: aluminum cans, steel containers\n\nNotably, proper sorting significantly improves recycling efficiency. That said, contaminated materials often cannot be processed. It\'s worth understanding that recycling ultimately conserves natural resources and reduces energy consumption compared to manufacturing from raw materials.' },
+            { id: 11, difficulty: 'beginner', model: 'gemini', topic: 'Volcanoes', 
+                human: 'A volcano is a feature in Earth\'s crust where molten rock is squeezed out onto the Earth\'s surface. This molten rock is called magma when it is beneath the surface and lava when it erupts, or flows out, from a volcano. Along with lava, volcanoes also release gases, ash and solid rock.\n\nVolcanoes come in many different shapes and sizes but are most commonly cone-shaped hills or mountains. They are found throughout the world, forming ridges deep below the sea surface and mountains that are thousands of meters high. About 1,900 volcanoes on Earth are considered active, meaning they show some level of occasional activity and are likely to erupt again. Many others are dormant volcanoes, showing no current signs of exploding but likely to become active at some point in the future. Others are considered extinct.', 
+                ai: 'Volcanoes are fascinating geological formations that emerge from the Earth\'s crust. It is important to note that these natural wonders are essentially vents that allow molten rock, ash, and gases to escape from beneath the surface. In conclusion, there are three main types of volcanoes: shield, stratovolcano, and cinder cone.\n\nShield volcanoes, like Mauna Loa in Hawaii, are characterized by their gentle slopes and broad bases, formed by highly fluid lava flows. Stratovolcanoes, such as Mount Fuji, are conical and steep, built up by layers of hardened lava, tephra, pumice, and ash. Cinder cone volcanoes are the smallest and simplest type, typically forming from eruptions of pyroclastic material.\n\nDelving into their activity, volcanoes can be classified as active, dormant, or extinct. Active volcanoes have erupted recently and are expected to erupt again. Dormant volcanoes have not erupted for a long time but could erupt in the future. Extinct volcanoes are not expected to erupt again. Understanding these classifications helps scientists predict and monitor volcanic activity around the globe.' },
+            { id: 12, difficulty: 'beginner', model: 'gemini', topic: 'Electricity', 
+                human: 'Electricity is the flow of electrical power or charge. Electricity is both a basic part of nature and one of the most widely used forms of energy.\n\nThe electricity that we use is a secondary energy source because it is produced by converting primary sources of energy such as coal, natural gas, nuclear energy, solar energy, and wind energy into electrical power. Electricity is also referred to as an energy carrier, which means it can be converted to other forms of energy such as mechanical energy or heat. Primary energy sources are renewable or nonrenewable energy, but the electricity we use is neither renewable nor nonrenewable.', 
+                ai: 'Electricity is a fundamental force of nature that powers our modern world. It is important to note that electricity is the flow of tiny particles called electrons. In conclusion, there are two main types of electricity: static electricity and current electricity.\n\nStatic electricity is caused by a buildup of electric charges on the surface of an object, often from friction. Current electricity, on the other hand, is the continuous flow of electrons through a conductor.\n\nDelving into its applications, electricity can be generated in various ways, including from fossil fuels, nuclear power, and renewable sources like solar, wind, and hydropower. It is essential to understand that electricity travels through circuits to power everything from our homes and phones to massive industrial machines. Understanding the basics of electricity is crucial for appreciating the technology that surrounds us.' },
+            { id: 13, difficulty: 'beginner', model: 'gemini', topic: 'Rainbows', 
+                human: 'Rainbows are formed when light from the sun is scattered by water droplets (e.g. raindrops or fog) through a process called refraction. Refraction occurs when the light from the sun changes direction when passing through a medium denser than air, such as a raindrop. Once the refracted light enters the raindrop, it is reflected off the back and then refracted again as it exits and travels to our eyes.', 
+                ai: 'Rainbows are beautiful arcs of light that appear in the sky. It is important to note that they form when sunlight shines through raindrops. In conclusion, this happens in three simple steps: light enters a raindrop, bends (refracts), reflects off the back of the drop, and then bends again as it exits. This process separates the white sunlight into its various colors, creating the vibrant arc we see.' },
+            { id: 14, difficulty: 'beginner', model: 'gemini', topic: 'Dinosaurs', 
+                human: 'Dinosaurs are a group of reptiles that dominated the land for over 140 million years (more than 160 million years in some parts of the world). They evolved diverse shapes and sizes, from the fearsome giant Spinosaurus to the chicken-sized Microraptor, and were able to survive in a variety of ecosystems.\n\nOne of the reasons for dinosaurs\' success is that they had straight back legs, perpendicular to their bodies. This allowed them to use less energy to move than other reptiles that had a sprawling stance like today\'s lizards and crocodiles.', 
+                ai: 'Dinosaurs were a diverse group of reptiles that lived on Earth millions of years ago, dominating the planet for over 165 million years. It is important to note that the name "dinosaur" translates to "terrible lizard," though many were not lizards at all. In conclusion, dinosaurs can be broadly categorized into two main groups: bird-hipped and lizard-hipped dinosaurs.\n\nDelving into their characteristics, they varied immensely in size, diet, and appearance. Some were massive herbivores with long necks, while others were small, agile carnivores. The age of dinosaurs ended about 66 million years ago in a major extinction event.' },
+            { id: 15, difficulty: 'beginner', model: 'gemini', topic: 'The Food Chain', 
+                human: 'The food chain describes who eats whom in the wild. Every living thing—from one-celled algae to giant blue whales (Balaenoptera musculus)—needs food to survive. Each food chain is a possible pathway that energy and nutrients can follow through the ecosystem.\n\nFor example, grass produces its own food from sunlight. A rabbit eats the grass. A fox eats the rabbit. When the fox dies, bacteria break down its body, returning it to the soil where it provides nutrients for plants like grass.\n\nOf course, many different animals eat grass, and rabbits can eat other plants besides grass. Foxes, in turn, can eat many types of animals and plants. Each of these living things can be a part of multiple food chains. All of the interconnected and overlapping food chains in an ecosystem make up a food web.', 
+                ai: 'The food chain describes how energy moves from one living thing to another in an ecosystem. It is important to note that every food chain begins with a producer, which are organisms like plants that create their own food using the sun\'s energy through photosynthesis. In conclusion, the next level is the consumers, which get their energy by eating other organisms.\n\nDelving into the types of consumers, herbivores are primary consumers, eating only plants. Carnivores are secondary or tertiary consumers, eating other animals. Omnivores, like humans, eat both plants and animals. The final group is the decomposers, such as fungi and bacteria, which break down dead matter and return nutrients to the soil.\n\nThis entire process ensures a continuous flow of energy and materials, maintaining the balance of life within a habitat. Understanding the food chain is essential for appreciating how interconnected all living things are.' },
+            { id: 16, difficulty: 'intermediate', model: 'chatgpt', topic: 'Opportunity Cost', 
+                human: 'Opportunity cost is the value of the next-best alternative when a decision is made; it’s what is given up. The concept is a key part of economics because it highlights the trade-offs involved in any choice. For example, if you spend time studying for an exam, the opportunity cost might be the leisure time you gave up.', 
+                ai: 'Opportunity cost is a crucial concept in economics that explains the trade-offs individuals and societies face. Moreover, opportunity cost refers to the value of the next best alternative that must be given up when a choice is made. In addition, this principle highlights the fact that resources are limited, and every decision carries hidden costs. For example, if a student chooses to study rather than work, the lost wages represent the opportunity cost of that choice. Furthermore, understanding opportunity cost provides a remarkable way to evaluate both personal and business decisions. Overall, opportunity cost is an essential foundation for grasping how economic systems function.' },
+            { id: 17, difficulty: 'intermediate', model: 'chatgpt', topic: 'Climate Change', 
+                human: 'The main driver of climate change is the greenhouse effect. Certain gases in the atmosphere block heat from escaping. Long-lived gases that remain in the atmosphere and do not respond physically or chemically to changes in temperature are described as ‘forcing’ climate change. Carbon dioxide, methane, nitrous oxide, and fluorinated gases are the primary examples.', 
+                ai: 'Climate change is largely driven by human activity that increases greenhouse gases in the atmosphere. Moreover, burning fossil fuels such as coal, oil, and natural gas releases carbon dioxide, which is a vital factor in global warming. In addition, other gases such as methane and nitrous oxide also contribute to this process. Furthermore, deforestation reduces the Earth’s capacity to absorb carbon dioxide, creating a significant imbalance. Industrial processes, agriculture, and transportation are all essential contributors to the problem. Overall, the causes of climate change demonstrate the remarkable influence human actions can have on Earth’s delicate environmental systems.' },
+            { id: 18, difficulty: 'intermediate', model: 'chatgpt', topic: 'Social Media Algorithms', 
+                human: 'Social media algorithms are a way of sorting posts in a user’s feed based on relevancy instead of publish time. Social networks prioritize which content a user sees first according to the likelihood that they will actually engage with such content.', 
+                ai: 'Social media algorithms play a crucial role in shaping the content that users encounter online. Moreover, these algorithms are designed to analyze engagement patterns and prioritize posts that are likely to capture attention. In addition, algorithms rely on data such as likes, comments, and shares to organize what appears on a user’s feed. Furthermore, this process creates a personalized experience that can be both remarkable and concerning, since it may reinforce biases and limit exposure to diverse viewpoints. Overall, social media algorithms are an essential example of how technology influences modern communication.' },
+            { id: 19, difficulty: 'intermediate', model: 'chatgpt', topic: 'Natural Selection', 
+                human: 'Natural selection is the process through which populations of living organisms adapt and change. Individuals in a population are naturally variable, meaning that they are all different in some ways. This variation means that some individuals have traits better suited to the environment than others.', 
+                ai: 'Natural selection is a fundamental mechanism of evolution. Moreover, natural selection occurs because individuals within a population show variation in traits, and some traits provide advantages for survival and reproduction. In addition, organisms with beneficial traits are more likely to pass those traits to the next generation. Furthermore, over long periods, this process leads to the adaptation of species to their environments in remarkable ways. Classic examples include the long neck of the giraffe or the camouflage of certain insects. Overall, natural selection is a crucial process that explains the remarkable diversity of life on Earth.' },
+            { id: 20, difficulty: 'intermediate', model: 'chatgpt', topic: 'DNA', 
+                human: 'DNA (deoxyribonucleic acid) is the hereditary material in nearly all living organisms. Inside almost every cell of your body, DNA carries the instructions needed for development, function, growth, and reproduction. A gene is a segment of DNA that contains the code to make a particular protein (or sometimes RNA) — essentially, it’s a “recipe” for building parts of the cell.', 
+                ai: 'DNA and genes form the fundamental basis of life. Moreover, DNA, or deoxyribonucleic acid, contains the instructions that allow organisms to grow, function, and reproduce. In addition, DNA is organized into units called genes, which provide the code for proteins that perform essential tasks in the body. Furthermore, DNA can be found in nearly every cell and is structured in a remarkable double helix shape. This design allows genetic information to be copied and passed from one generation to the next. Overall, DNA and genes are crucial elements that explain the remarkable continuity of life across time.' },
+            { id: 21, difficulty: 'intermediate', model: 'claude', topic: 'Financial Market Behavior', 
+                human: 'Abstract: This paper provides an overview of the recent theoretical and empirical research on herd behavior in financial markets. It looks at what precisely ismeant by herding, the causes of herd behavior, the success of existing studies in identifying the phenomenon, and the effect that herding has on financial markets.', 
+                ai: 'Abstract: This study examines how collective investor psychology often influences market volatility. Through analysis of trading patterns, we identify key behavioral triggers that typically lead to market bubbles and crashes. Notably, social media significantly amplifies herd mentality effects. Our findings suggest enhanced regulatory frameworks could potentially mitigate such systemic risks.' },
+            { id: 22, difficulty: 'intermediate', model: 'claude', topic: 'Parts of the Human Brain', 
+                human: 'Each brain hemisphere (parts of the cerebrum) has four sections, called lobes: frontal, parietal, temporal and occipital. Each lobe controls specific functions. \n\n-Frontal lobe. The largest lobe of the brain, located in the front of the head, the frontal lobe is involved in personality characteristics, decision-making and movement. Recognition of smell usually involves parts of the frontal lobe. The frontal lobe contains Broca’s area, which is associated with speech ability. \n-Parietal lobe. The middle part of the brain, the parietal lobe helps a person identify objects and understand spatial relationships (where one’s body is compared with objects around the person). The parietal lobe is also involved in interpreting pain and touch in the body. The parietal lobe houses Wernicke’s area, which helps the brain understand spoken language. \n-Occipital lobe. The occipital lobe is the back part of the brain that is involved with vision. \n-Temporal lobe. The sides of the brain, temporal lobes are involved in short-term memory, speech, musical rhythm and some degree of smell recognition.', 
+                ai: 'The human brain consists of several major regions, each serving distinct functions. The cerebrum, the largest portion, handles complex cognitive processes including memory, language, and decision-making. Within the cerebrum, the frontal lobe manages executive functions, while the temporal lobe processes auditory information and plays a crucial role in memory formation. \n\nThe cerebellum, located beneath the cerebrum, coordinates movement and balance. Meanwhile, the brainstem connects the brain to the spinal cord and controls vital functions like breathing and heart rate. Various structures within these regions work together to facilitate neural communication. \n\nInterestingly, the brain\'s remarkable plasticity allows it to adapt and reorganize throughout life. Neurons form intricate networks through synaptic connections, enabling the transmission of electrical and chemical signals. Research suggests that approximately 86 billion neurons comprise the adult human brain, though this number can vary between individuals. Understanding these anatomical relationships provides valuable insights into neurological disorders and cognitive function.' },
+            { id: 23, difficulty: 'intermediate', model: 'claude', topic: 'The UN General Assembly', 
+                human: 'The General Assembly is the main deliberative, policymaking and representative organ of the UN. All 193 Member States of the UN are represented in the General Assembly, making it the only UN body with universal representation. Each year, in September, the full UN membership meets in the General Assembly Hall in New York for the annual General Assembly session, and general debate, which many heads of state attend and address. Decisions on important questions, such as those on peace and security, admission of new members and budgetary matters, require a two-thirds majority of the General Assembly. Decisions on other questions are by simple majority. The General Assembly, each year, elects a President to serve a one-year term of office.', 
+                ai: 'The United Nations General Assembly serves as the primary deliberative body of the UN, where all 193 member states hold equal representation. Each nation receives one vote, regardless of size or economic power. The Assembly convenes annually in New York during September, though special sessions may be called when necessary. \n\nWhile the General Assembly cannot enforce binding resolutions on member states, it plays an important role in international diplomacy. The body addresses global issues ranging from peacekeeping to sustainable development. Moreover, it approves the UN budget and elects members to various UN organs, including the Security Council. \n\nThe Assembly\'s recommendations often carry significant moral and political weight within the international community. Through debate and consensus-building, it provides a forum where even smaller nations can influence global discourse and policy formation.' },
+            { id: 24, difficulty: 'intermediate', model: 'claude', topic: 'Cognitive Bias', 
+                human: 'Abstract: Like all humans, health professionals are subject to cognitive biases that can render diagnoses and treatment decisions vulnerable to error. Learning effective debiasing strategies and cultivating awareness of confirmation, anchoring, and outcomes biases and the affect heuristic, among others, and their effects on clinical decision making should be prioritized in all stages of education.', 
+                ai: 'Abstract: This research explores whether awareness of cognitive biases actually reduces their impact on decision-making. Through controlled experiments, we examined various debiasing techniques across different populations. Results indicate that metacognitive training shows promising effectiveness. However, certain biases appear more resistant to intervention, suggesting targeted approaches may be necessary for optimal outcomes.' },
+            { id: 25, difficulty: 'intermediate', model: 'claude', topic: 'Cybersecurity Basics', 
+                human: 'Cybersecurity refers to designing, developing, and using technologies, processes, and practices to protect organizational assets, customer data, and intellectual property from intentional or unintentional breaches by unauthorized personnel. The unauthorized personnel are also called cybercriminals. However, it is untrue that only unauthorized personnel can be involved in the violation of sensitive data. There are several examples of the involvement of authorized persons who breached the code of conduct and stole critical organization data for misuse. \n\nSimply put, cybersecurity is the collection of technologies, processes, and practices that aim to protect an organizational asset from unauthorized access or authorized misuse. Unauthorized personnel can be classified as hackers, nation-state activists, and script kiddies, while authorized personnel who misuse their assigned privileges are called malicious insiders. We will explore all these terms in the later chapters. \n\nEvery organization has its unique needs, assets, resources, and sensitive data. Therefore, cybersecurity planning to protect these entities is also different for every organization. However, to mitigate cyberattacks and protect sensitive data and assets, it is desired that every organization plans for a cybersecurity policy that drafts the risk appetite of the organization. The risk appetite ensures the amount of risk that the organization can accept without any negative impact on its business.', 
+                ai: 'Cybersecurity encompasses the protection of digital systems, networks, and data from various threats and unauthorized access. As our increasingly interconnected world relies more heavily on digital infrastructure, the importance of robust cybersecurity measures has grown substantially. \n\nThe field addresses multiple domains of security concern. These include network security, which safeguards communication pathways; application security, focusing on software vulnerabilities; and information security, protecting data integrity and confidentiality. Additionally, operational security examines how organizations manage and protect their digital assets through proper procedures and protocols. \n\nCybersecurity threats continue to evolve in both sophistication and scale. Malicious actors employ diverse tactics, from traditional malware and phishing attacks to more advanced persistent threats. Meanwhile, emerging technologies such as artificial intelligence and quantum computing present new challenges and opportunities within the security landscape. \n\nEffective cybersecurity requires a comprehensive approach that combines technical solutions, human awareness, and organizational policies. This multi-layered strategy, often referred to as defense-in-depth, aims to create multiple barriers against potential attackers. Understanding these fundamental concepts provides the foundation for more specialized cybersecurity knowledge.' },
+            { id: 26, difficulty: 'intermediate', model: 'gemini', topic: 'Inflation', 
+                human: 'Inflation is the rate of increase in prices over a given period of time. Inflation is typically a broad measure, such as the overall increase in prices or the increase in the cost of living in a country. But it can also be more narrowly calculated—for certain goods, such as food, or for services, such as a haircut, for example. Whatever the context, inflation represents how much more expensive the relevant set of goods and/or services has become over a certain period, most commonly a year. \n\nTo the extent that households’ nominal income, which they receive in current money, does not increase as much as prices, they are worse off, because they can afford to purchase less. In other words, their purchasing power or real—inflation-adjusted—income falls. Real income is a proxy for the standard of living. When real incomes are rising, so is the standard of living, and vice versa. \n\nMost economists now believe that low, stable, and—most important—predictable inflation is good for an economy. If inflation is low and predictable, it is easier to capture it in price-adjustment contracts and interest rates, reducing its distortionary impact. Moreover, knowing that prices will be slightly higher in the future gives consumers an incentive to make purchases sooner, which boosts economic activity.', 
+                ai: 'Inflation is simply the measure of how quickly prices for goods and services are rising across an economy. While often cited as a broad national statistic—the overall cost of living—it can also be tracked for specific categories, like the jump in food prices or the cost of a routine service, such as a haircut. At its core, inflation tells you how much more expensive a given set of items is today compared to a year ago. \n\nThe immediate consequence of this rise is an erosion of your purchasing power. If your wages (your nominal income) don\'t climb at the same pace as prices, the money in your pocket buys less, meaning your real income—your income after adjusting for inflation—has dropped. This real income is a direct proxy for your standard of living; when it falls, so does your financial well-being. \n\nMost modern economists agree that inflation isn\'t inherently evil. A low, stable, and predictable rate is actually beneficial. When price increases are predictable, businesses and individuals can easily factor them into long-term contracts and interest rates, minimizing harmful economic distortions. Furthermore, the knowledge that things will cost slightly more tomorrow encourages consumers to spend today, providing a healthy boost to overall economic activity.' },
+            { id: 27, difficulty: 'intermediate', model: 'gemini', topic: 'Renewable Energy', 
+                human: 'In a time of increasing energy costs, extreme weather events, climate uncertainty, and growing environmental awareness, more people are turning to clean, renewable energy sources as alternatives to traditional fossil fuels. If you\'re considering making a switch to renewable energy, one of the first questions you\'ll likely ask is, what are the real differences between renewable and non-renewable energy? \n\nThe answer to this question involves numerous factors — all of which we\'ll cover below. But first, let\'s look at the energy consumption of the average American household. According to the U.S. Energy Information Administration, the average American household in 2024 used ~10,791 kilowatt hours (kWh), an average of about 899 kWh per month. Breaking it down, that equates to about 30 kWh per day or 1.25 kWh per hour on average. \n\nWith renewable energy solutions like solar power, this energy demand can be met while dramatically reducing environmental impact and, over time, saving significant money on utility bills. \n\nRenewable energy comes from natural sources that continuously replenish themselves. Unlike finite fossil fuels, these energy sources won\'t run out. The primary types include solar, wind, hydro, geothermal, and biomass. \n\nNon-renewable energy comes from sources that cannot be replenished within a human lifetime. These include fossil fuels (coal, oil, natural gas) and nuclear energy (though sometimes categorized separately). These resources formed over millions of years and once used, cannot be quickly replaced.', 
+                ai: 'With soaring energy prices, frequent extreme weather, and rising climate concerns, a clear shift is occurring as people seek clean, renewable energy sources instead of conventional fossil fuels. If you\'re planning this transition, your first question will undoubtedly be: what truly separates renewable and non-renewable energy? \n\nThe core differences are numerous, and we\'ll explore them fully. To start, let\'s consider the average U.S. home\'s consumption. As of 2024, the U.S. Energy Information Administration reports that the typical American household uses about 10,791 kilowatt-hours (kWh) annually, averaging around 899 kWh monthly. This breaks down to roughly 30 kWh per day, or 1.25 kWh per hour. \n\nSolutions like solar power can easily cover this demand, significantly cutting both the household\'s environmental footprint and, eventually, its utility expenses. \n\nRenewable energy sources are derived from the planet\'s natural, self-regenerating processes. Unlike finite fossil fuels, these energy types—chiefly solar, wind, hydro, geothermal, and biomass—are inexhaustible. \n\nNon-renewable energy, by contrast, comes from finite sources that cannot be regenerated within a human lifespan. This includes fossil fuels (coal, oil, and natural gas) and nuclear power. These resources developed over immense geological time and, once consumed, are gone.' },
+            { id: 28, difficulty: 'intermediate', model: 'gemini', topic: 'Parts of the Human Brain', 
+                human: 'The human brain is an incredibly complex organ, roughly the size of two clenched fists and divided into two hemispheres. The cerebrum is the largest part, responsible for functions like thought, language, and voluntary movement; its outer layer, the cerebral cortex, is highly folded to increase its surface area. The cerebellum sits beneath the cerebrum and is key to coordinating muscle movement, posture, and balance. Deep within the brain is the brain stem, which controls vital involuntary functions such as breathing, heart rate, and blood pressure, linking the brain to the spinal cord.', 
+                ai: 'It is essential to understand that the human brain is an incredibly complex organ, which is generally the size of two clenched fists. Moreover, this remarkable structure is typically divided into two hemispheres. It\'s worth noting that the largest part is the Cerebrum, responsible for critical functions such as thought, language, and voluntary movement. In addition, its outer layer, known as the cerebral cortex, is highly folded to significantly increase its surface area. Furthermore, the Cerebellum sits beneath the cerebrum and is key to coordinating muscle movement, posture, and balance. That said, deep within the brain lies the Brain Stem, which crucially controls vital involuntary functions like breathing, heart rate, and blood pressure, thereby linking the brain to the spinal cord. Overall, by understanding these core components, one can better appreciate the fundamental mechanisms of human cognition and function.' },
+            { id: 29, difficulty: 'intermediate', model: 'gemini', topic: 'Social Media Algorithms', 
+                human: 'A social media algorithm is an automated calculation—a collection of rules, ranking signals, and formulas—that determines the content priority and display order for each individual user. Instead of simply showing posts in chronological order, the algorithm acts as a personalized ""invisible DJ,"" using machine learning to constantly evolve and curate a unique feed designed to maximize the time a user spends on the platform. \n\nThe system analyzes several key ranking signals to decide what a user sees. These signals include Engagement (how likely you are to like, comment, share, or save a post based on past behavior), Recency (newer posts are generally favored over older ones), and your Relationship with the poster (if you frequently interact with a particular account, the algorithm will prioritize their content). By continuously feeding users content predicted to be highly relevant and engaging, the algorithm runs the risk of creating filter bubbles or echo chambers, where users are rarely exposed to alternative or contradictory viewpoints.', 
+                ai: 'It is crucial to understand that a social media algorithm is a complex, automated calculation—a collection of rules, ranking signals, and formulas—that determines the content priority and display order for each individual user. Notably, instead of simply showing posts in chronological order, the algorithm essentially acts as a personalized "invisible DJ," using machine learning to constantly evolve and curate a unique feed designed to ultimately maximize the time a user spends on the platform. Generally speaking, the system analyzes several key ranking signals to determine content relevance, which typically includes Engagement (how likely a user is to interact with a post), Recency (newer posts are favored), and Relationship (prioritizing content from frequently interacted-with accounts). Importantly, by continuously feeding users content predicted to be highly relevant and engaging, the algorithm runs the risk of creating filter bubbles or echo chambers, where users are rarely exposed to alternative or contradictory viewpoints.' },
+            { id: 30, difficulty: 'intermediate', model: 'gemini', topic: 'Cognitive Bias', 
+                human: 'Cognitive biases are systematic patterns of deviation from rationality in judgment, essentially acting as mental shortcuts that can lead to errors in thinking. Two common and powerful examples are Confirmation Bias and Anchoring Bias. \n\nConfirmation Bias is the tendency to seek out, interpret, and favor information that confirms or supports our existing beliefs or values, while ignoring evidence that contradicts them. This helps to protect self-esteem and limits the mental resources required to make decisions, but it prevents an objective assessment of an issue. For example, a person concerned about a certain topic might only choose to read news articles or follow social media accounts that reinforce their pre-existing point of view. \n\nThe Anchoring Bias is the tendency to be overly influenced by the very first piece of information encountered (the "anchor"). This initial value, even if arbitrary or irrelevant, sets the benchmark from which all subsequent judgments and estimates are made. For instance, in a negotiation, the first number voiced—whether an extremely high asking price or a low offer—typically becomes the anchoring point that sets the range for all further discussions.', 
+                ai: 'It is important to note that cognitive biases are systematic patterns of deviation from rationality in judgment, which essentially act as mental shortcuts that can often lead to errors in thinking. Generally speaking, two common and powerful examples are Confirmation Bias and Anchoring Bias. Moreover, Confirmation Bias is the inherent tendency to seek out, interpret, and favor information that confirms or supports existing beliefs or values, while actively ignoring evidence that contradicts them. In addition, this process helps protect self-esteem and limits mental resources but consequently prevents an objective assessment of an issue. Furthermore, Anchoring Bias is the tendency to be overly influenced by the very first piece of information encountered, known as the "anchor." This initial value, even if arbitrary or irrelevant, sets the benchmark from which all subsequent judgments and estimates are made. Overall, an understanding of these biases is crucial for effectively improving critical thinking and decision-making processes.' },
+            { id: 31, difficulty: 'advanced', model: 'chatgpt', topic: 'Prisoner\'s Dilemma', 
+                human: 'Prisoner’s Dilemma is not just an intriguing hypothetical problem; real-life situations with similar characteristics have often been observed. For example, two shopkeepers engaged in a price war may well be caught up in a Prisoner’s Dilemma. Each shopkeeper knows that if he has lower prices than his rival, he will attract his rival’s customers and thereby increase his own profits. Each therefore decides to lower his prices, with the result that neither gains any customers and both earn smaller profits. Similarly, nations competing in an arms race and farmers increasing crop production can also be seen as manifestations of Prisoner’s Dilemma. When two nations keep buying more weapons in an attempt to achieve military superiority, neither gains an advantage and both are poorer than when they started. A single farmer can increase his profits by increasing production, but when all farmers increase their output a market glut ensues, with lower profits for all.', 
+                ai: 'The prisoner’s dilemma occupies a prominent role in game theory because it exposes the tension between individual choice and collective welfare. Two participants are asked to decide independently whether to cooperate or defect. If both cooperate, they receive a favorable outcome. If one defects while the other cooperates, the defector secures the maximum personal reward, while the cooperator faces the most severe penalty. If both defect, the result is worse than mutual cooperation but better than being exploited. In other words, the structure ensures that rational self-interest often leads to outcomes that are collectively suboptimal. Additionally, the dilemma underscores the importance of trust and expectation in strategic contexts. On the other hand, when the game is repeated, patterns of reciprocity can make cooperation a stable choice. One way to interpret this is by relating it to real-world conflicts such as trade disputes, military competition, or environmental policy negotiations.' },
+            { id: 32, difficulty: 'advanced', model: 'chatgpt', topic: 'Cultural Capital', 
+                human: 'Economists traditionally distinguish between three forms of capital: physical capital, human capital and natural capital. This paper proposes a fourth type of capital, cultural capital. An item of cultural capital is defined as an asset embodying cultural value. The paper considers usage of the term “cultural capital” in other discourses, notably sociology after Bourdieu, and contrasts these with the proposed usage in economics. The relationship between cultural and economic value, upon which the economic concept of cultural capital relies, is explored, and the possible implications of cultural capital for economic analysis discussed, including issues of growth, sustainability and investment appraisal. The paper concludes with some suggestions for further theoretical and empirical research.', 
+                ai: 'Cultural capital refers to the non-economic resources that shape social mobility and influence. Pierre Bourdieu described it as encompassing knowledge, habits, tastes, and credentials that help individuals succeed within particular institutions. Someone fluent in elite cultural codes may navigate education, employment, and social settings with greater ease than someone lacking those resources. In other words, cultural capital operates as a hidden currency that privileges certain groups. Additionally, it illustrates how inequality persists not only through wealth but through cultural expectations. On the other hand, different forms of cultural capital may be valued in different contexts, making its effects contingent on setting and recognition by others.' },
+            { id: 33, difficulty: 'advanced', model: 'chatgpt', topic: 'Simpson\'s Paradox', 
+                human: 'Simpson’s paradox, in statistics, an effect that occurs when the marginal association between two categorical variables is qualitatively different from the partial association between the same two variables after controlling for one or more other variables. Simpson’s paradox is important for three critical reasons. First, people often expect statistical relationships to be immutable. They often are not. The relationship between two variables might increase, decrease, or even change direction depending on the set of variables being controlled. Second, Simpson’s paradox is not simply an obscure phenomenon of interest only to a small group of statisticians. Simpson’s paradox is actually one of a large class of association paradoxes. Third, Simpson’s paradox reminds researchers that causal inferences, particularly in nonexperimental studies, can be hazardous. Uncontrolled and even unobserved variables that would eliminate or reverse the association observed between two variables might exist.', 
+                ai: 'Simpson’s paradox describes situations where trends present in subgroups vanish or reverse when those groups are combined. It is often cited as surprising, but it is important to note that the effect does not represent a mathematical contradiction. The paradox typically arises because lurking variables change the weight of outcomes across groups. Analysts may, therefore, need to be cautious when interpreting results that appear straightforward. The phenomenon is often framed as a warning about relying on aggregated data without examining structure. It is useful in fields ranging from epidemiology to economics, where hidden interactions can alter conclusions that might otherwise seem secure.' },
+            { id: 34, difficulty: 'advanced', model: 'chatgpt', topic: 'Structural Functionalism', 
+                human: 'Structural functionalism posits that within every social structure or system — politics, family, organizations — each member of the system has a specific function. Those functions can be small or substantial, are dynamic in nature (i.e., they can change), and work toward the same purpose: to keep the system operational within its environment. According to Parsons, change is evident within any society or system; however, for the system to survive, it must adapt to that change in order to maintain its equilibrium. ', 
+                ai: 'Structural functionalism interprets society as a collection of parts whose interactions sustain order and continuity. Each institution—such as religion, education, or law—performs a role that reinforces the stability of the whole. In many cases, this framework highlights how cooperation and shared values underpin collective life. However, critics argue it risks ignoring inequality and power struggles. The perspective is sometimes presented as overly static, yet it also accounts for adaptation by showing how structures evolve to meet shifting needs. It is worth noting that structural functionalism remains a significant foundation in sociology, shaping debates about how societies preserve balance while responding to disruption.' },
+            { id: 35, difficulty: 'advanced', model: 'chatgpt', topic: 'Expectancy Violations Theory', 
+                human: 'Expectancy violations theory is an interpersonal communication theory that makes the counterintuitive claim that violations of expectations are sometimes preferable to confirmations of expectations. It also distinguishes between positive and negative violations. Whereas most advice for communicators is to avoid violations of expectations, EVT proposes that positive violations can produce desirable results.', 
+                ai: 'Expectancy violations theory explores how individuals react when conversational patterns differ from what they anticipate. Often framed as a model of interpersonal dynamics, it suggests that unexpected actions prompt heightened attention and evaluation. On the other hand, the outcome depends on whether the violator is perceived favorably. This idea remains notable for connecting communication patterns with social meaning.' },
+            { id: 36, difficulty: 'advanced', model: 'claude', topic: 'Network Effects', 
+                human: 'Put simply, network effects are mechanisms in a product or business where every new user makes the product, service or experience more valuable for every other user. As a network becomes larger and denser, its value to the user grows exponentially. \n\nOne of the earliest and most potent examples of a network effect was recognized by Theodore Vail, the chairman of AT&T, in 1908. Vail recognized that the company\'s value wasn’t telephone technology; it was the network of people that telephones could reach. Vail wrote, “A telephone, without a connection at the other end of the line, is not even a toy or a scientific instrument. It is one of the most useless things in the world."', 
+                ai: 'Network effects in technology platforms typically create powerful competitive advantages that can be difficult for competitors to overcome. There are several key mechanisms through which these effects operate. First, direct network effects occur when increased user adoption generally enhances value for existing users, as seen with communication platforms. Second, indirect network effects emerge through complementary products or services that tend to strengthen the platform\'s ecosystem. Additionally, data network effects develop as platforms collect user information, often enabling improved personalization and recommendations. These interconnected dynamics can create self-reinforcing cycles where platform value increases with scale. However, network effects may also present challenges, including potential market concentration and reduced innovation incentives once dominance is achieved.' },
+            { id: 37, difficulty: 'advanced', model: 'claude', topic: 'Differential Privacy', 
+                human: 'Differential privacy is a rigorous mathematical definition of privacy. In the simplest setting, consider an algorithm that analyzes a dataset and computes statistics about it (such as the data\'s mean, variance, median, mode, etc.). Such an algorithm is said to be differentially private if by looking at the output, one cannot tell whether any individual\'s data was included in the original dataset or not. In other words, the guarantee of a differentially private algorithm is that its behavior hardly changes when a single individual joins or leaves the dataset -- anything the algorithm might output on a database containing some individual\'s information is almost as likely to have come from a database without that individual\'s information. Most notably, this guarantee holds for any individual and any dataset. Therefore, regardless of how eccentric any single individual\'s details are, and regardless of the details of anyone else in the database, the guarantee of differential privacy still holds. This gives a formal guarantee that individual-level information about participants in the database is not leaked.', 
+                ai: 'Differential privacy represents a mathematical framework that aims to provide rigorous privacy guarantees while enabling useful data analysis. There are several key components that define this approach. First, the framework introduces controlled noise into datasets, which typically obscures individual records while preserving statistical patterns. Second, privacy budgets establish quantitative limits on information disclosure, generally measured through epsilon values that determine noise levels. Additionally, the composition properties allow researchers to understand how privacy guarantees may degrade across multiple queries or analyses. \n\nHowever, implementing differential privacy can present significant challenges in practical applications. Organizations often struggle with balancing privacy protection against data utility, as increased noise tends to reduce analytical accuracy. Furthermore, selecting appropriate epsilon values requires careful consideration of both privacy requirements and analytical objectives. The technique has been adopted by major technology companies for census data, search queries, and user analytics, though implementation complexity can limit broader adoption. Despite these challenges, differential privacy remains a promising approach for privacy-preserving data analysis in sensitive contexts.' },
+            { id: 38, difficulty: 'advanced', model: 'claude', topic: 'Path Dependence', 
+                human: 'Arguably, historical institutionalism’s most distinctive feature is an image of social causation that is based around the notion of ‘path dependence’ – the means by which the ‘historical’ gets into historical institutionalism. But, work utilising the concept appears to use it inconsistently, with little agreement on its definition or use of an explicit analytical framework. Without these elements, path dependence can often appear to be a kind of metaphor for a political organisation in which ‘history matters.’. This is not to say that studies utilising the concept are poor in their own terms, but without any consistency of usage the term ‘path dependence’ is in danger of becoming meaningless.', 
+                ai: 'Path dependence in political science suggests that historical events and institutional choices can significantly shape future political trajectories. This concept generally indicates that early decisions create self-reinforcing mechanisms which tend to lock in particular policy directions. For instance, electoral systems established during democratization often persist despite changing circumstances, as institutional actors develop vested interests in maintaining existing arrangements. Additionally, policy feedback effects may create constituencies that support continuation of specific programs. \n\nHowever, path dependence does not necessarily imply complete determinism in political development. Critical junctures can create opportunities for institutional change, though such moments typically require significant external pressures or crises. The framework helps explain why similar countries may develop divergent political systems based on timing and sequence rather than structural factors alone.' },
+            { id: 39, difficulty: 'advanced', model: 'claude', topic: 'Blockchain', 
+                human: 'A blockchain is a peer-to-peer, distributed database that is used for maintaining records. Consensus algorithms are essential since blockchains are distributed systems, and no central authority checks the data before recording it on the blockchain. The decision of who will publish the subsequent block is a crucial component of blockchain technology. The issue is resolved by putting one of the several consensus models into action. There are typically numerous nodes competing at once to publish the next block in permissionless blockchain networks. The usual motivation for doing this is to earn rewards paid in cryptocurrencies and/or transaction fees. They are typically distinct, independent servers and may only communicate through public addresses. Each node\'s motivation is probably monetary gain, sometimes not the welfare of other publishing nodes or even the network. Blockchain technology makes it possible for people to cooperate despite their mutual mistrust by using consensus models.', 
+                ai: 'Blockchain consensus mechanisms represent a fascinating intersection between distributed computing and political science theory. These systems typically employ various approaches to achieve agreement among decentralized participants without central authority. Proof-of-work algorithms generally require computational resources to validate transactions, which can create incentive structures similar to democratic participation costs. Alternatively, proof-of-stake systems tend to allocate decision-making power based on economic investment, potentially resembling plutocratic governance models. \n\nFrom a political perspective, these mechanisms may offer insights into collective decision-making processes. However, scalability challenges often limit practical implementation, as increased participation can reduce system efficiency. Additionally, the immutable nature of blockchain records raises questions about accountability that are particularly relevant to governance applications. While these technologies show promise for voting systems, energy consumption and complexity remain significant barriers to widespread adoption.' },
+            { id: 40, difficulty: 'advanced', model: 'claude', topic: 'Regularization', 
+                human: 'Regularization encompasses a range of techniques to correct for overfitting in machine learning models. As such, regularization is a method for increasing a model’s generalizability—that is, it’s ability to produce accurate predictions on new datasets.1 Regularization provides this increased generalizability at the sake of increased training error. In other words, regularization methods typically lead to less accurate predictions on training data but more accurate predictions on test data. \n\nRegularization differs from optimization. Essentially, the former increases model generalizability while the latter increases model training accuracy. Both are important concepts in machine learning and data science.', 
+                ai: 'Overfitting in political science modeling occurs when statistical models become overly tailored to specific datasets, potentially compromising their ability to explain broader phenomena. This issue typically emerges when researchers include excessive variables that may capture noise rather than meaningful relationships. Electoral prediction models can exhibit overfitting by incorporating demographic variables that appear significant within samples but fail to generalize across contexts. \n\nRegularization techniques offer approaches to address these concerns. Ridge regression tends to shrink coefficient estimates, while lasso methods can eliminate irrelevant variables. Additionally, cross-validation helps assess model performance on unseen data, which generally provides better applicability estimates. However, applying these techniques requires consideration of theoretical foundations, as data-driven approaches may obscure causal mechanisms central to understanding."' },
+            { id: 41, difficulty: 'advanced', model: 'gemini', topic: 'Gradient Descent', 
+                human: 'Gradient descent is an optimization algorithm which is commonly-used to train machine learning models and neural networks. It trains machine learning models by minimizing errors between predicted and actual results. \n\nTraining data helps these models learn over time, and the cost function within gradient descent specifically acts as a barometer, gauging its accuracy with each iteration of parameter updates. Until the function is close to or equal to zero, the model will continue to adjust its parameters to yield the smallest possible error. Once machine learning models are optimized for accuracy, they can be powerful tools for artificial intelligence (AI) and computer science applications. \n\nSimilar to finding the line of best fit in linear regression, the goal of gradient descent is to minimize the cost function, or the error between predicted and actual y. In order to do this, it requires two data points—a direction and a learning rate. These factors determine the partial derivative calculations of future iterations, allowing it to gradually arrive at the local or global minimum (i.e., point of convergence). \n\nLearning rate (also referred to as step size or the alpha) is the size of the steps that are taken to reach the minimum. This is typically a small value, and it is evaluated and updated based on the behavior of the cost function. High learning rates result in larger steps but risks overshooting the minimum. Conversely, a low learning rate has small step sizes. While it has the advantage of more precision, the number of iterations compromises overall efficiency as this takes more time and computations to reach the minimum.', 
+                ai: 'Gradient descent is the essential optimization algorithm at the core of training modern machine learning models and complex neural networks. Its job is foundational: to systematically find the minimum amount of error by comparing the model\'s predicted outputs against the actual ground-truth results in the training data. \n\nThe entire process is governed by the cost function, which acts as a crucial performance barometer. After every adjustment to the model\'s internal parameters, the cost function registers the current level of inaccuracy. This iterative feedback loop continues, driven by the imperative to reduce that cost function toward zero—the precise moment when the model achieves its maximum accuracy. Once successfully optimized in this manner, these highly refined models transform into indispensable tools for various applications in Artificial Intelligence (AI) and computer science, from image recognition to predictive modeling. \n\nConceptually, the goal is akin to finding the absolute lowest point in a vast, uneven landscape—the statistical minimum error. To navigate this landscape, the algorithm relies on two primary drivers: a calculated direction and the learning rate. These dictate the precise calculation of future partial derivatives, guiding the model step-by-step toward the optimal solution, also known as the local or global minimum, which is the point of convergence. \n\nThe learning rate (often labeled alpha) represents the crucial magnitude of each stride taken down the gradient. This value is typically kept small and is constantly assessed based on the cost function\'s behavior. If the rate is too high, the model takes large steps, risking entirely overshooting the minimum point and failing to converge. Conversely, a very low learning rate guarantees greater precision with small steps, but severely compromises efficiency by demanding far more time, computation, and iterations to finally reach that convergence point.' },
+            { id: 42, difficulty: 'advanced', model: 'gemini', topic: 'Reliability and Validity', 
+                human: 'Reliability and validity describe desirable psychometric characteristics of research instruments. The concept of validity is also applied to research studies and their findings. Internal validity examines whether the study design, conduct, and analysis answer the research questions without bias. External validity examines whether the study findings can be generalized to other contexts. Ecological validity examines, specifically, whether the study findings can be generalized to real‑life settings; thus ecological validity is a subtype of external validity. These concepts are explained using examples so that readers may understand why the consideration of internal, external, and ecological validity is important for designing and conducting studies, and for understanding the merits of published research. \n\nInternal validity examines whether the manner in which a study was designed, conducted, and analyzed allows trustworthy answers to the research questions in the study. For example, improper randomization, inadvertent unblinding of patients or raters, excessive use of rescue medication, and missing data can all undermine the fidelity of the results and conclusions of a randomized controlled trial (RCT). That is, the internal validity of the RCT is compromised. Internal validity is based on judgment and is not a computed statistic. Internal validity examines the extent to which systematic error (bias) is present. Such systematic error can arise through selection bias, performance bias, detection bias, and attrition bias. If internal validity is compromised, it can occasionally be improved, for example, by a modified plan of analysis. However, biases can be often fatal as, for example, if double‑blind ratings were not obtained in an RCT.', 
+                ai: 'Reliability and validity constitute the twin pillars of psychometrics, defining the core scientific integrity of any research instrument. While reliability assesses measurement consistency, validity examines the extent to which a study’s design and findings accurately reflect the truth. \n\nInternal validity is the initial, paramount check. It rigorously scrutinizes a study’s design, execution, and analytical methods to ensure the resulting answers are trustworthy and free from systematic error, or bias. For example, in a randomized controlled trial (RCT), this integrity can be undermined by numerous procedural flaws, including inadequate patient randomization, accidental unblinding of researchers or subjects, or substantial amounts of missing data. Any such deficit fundamentally compromises the fidelity of the results and conclusions, rendering the RCT’s internal validity compromised. \n\nMoving beyond the study’s confines, External validity assesses whether the findings are broadly transferable to different populations, settings, or time periods. A crucial, specialized form of this is ecological validity, which specifically determines if results can be reliably generalized to natural, real-life environments outside the artificial conditions of the laboratory. Therefore, ecological validity acts as a vital subset of external validity. \n\nIt is key to note that internal validity is not a calculated figure but a crucial judgment about the presence of bias, such as selection, performance, detection, or attrition bias. While minor issues can sometimes be salvaged through modified analysis, severe design flaws—like the failure to maintain blinding—are often fatal to a study\'s scientific credibility. Understanding these validity concepts is absolutely essential for both creating high-quality research and for a critical evaluation of published literature.' },
+            { id: 43, difficulty: 'advanced', model: 'gemini', topic: 'Overfitting', 
+                human: 'Overfitting is a fundamental issue in supervised machine learning which prevents us from perfectly generalizing the models to well fit observed data on training data, as well as unseen data on testing sets. Because of the presence of noise, the limited size of the training set, and the complexity of classifiers, overfitting happens. \n\nResponding to these causes, a variety of algorithms are introduced to reduce the effect of overfitting. On the one hand, to deal with noises in the training set, algorithms based on the “early-stopping” strategy help us to stop training before learning noises; besides, algorithms based on the “reduce the size of network” strategy provide us an approach to reduce noises in the training set. On the other hand, “data-expansion” strategy is proposed for complicated models which require plentiful data to fine-tune their hyper-parameters. Besides, “Regularization”-based algorithms help us distinguish noises, meaning and meaningless features and assign different weights to them. To deal with real-world problems, the majority of models are complicated, because generally, the final output can be affected by dozens of or even hundreds of factors. A well-generalized model will be prone to take into consideration all the potential features instead of arbitrarily discarding the useless-like ones. The increase of parameters demands a great amount of training data to tune the hyper-parameters set, such as the weights. \n\nThereby, data becomes a key point in machine learning, especially in supervised machine learning. In most cases, the more training data we use for training, the more accurate our final model is. However, until this moment, the acquisition of data is still a painful topic in machine learning. In many fields, data can be really expensive, because some data is difficult to obtain, and some data requires human labor for labeling.', 
+                ai: 'Overfitting represents a central challenge in supervised machine learning, hindering a model\'s ability to generalize effectively. When a model overfits, it becomes too closely tailored to the specific noise and patterns of the training data, ultimately compromising its performance on previously unseen test data. This phenomenon commonly arises due to three core issues: the inherent noise within the training set, the insufficient volume of the training data available, and the often excessive complexity of the chosen classification algorithm. \n\nTo counter these systemic issues, a range of preventative algorithms and strategic approaches has been developed. To mitigate the influence of noise, one method involves the early-stopping protocol, which strategically halts the training process before the model begins to learn the random noise. Alternatively, algorithms promoting a reduced network size provide a structural defense against over-complexity and noise integration. \n\nFurthermore, complex models inherently demand an abundance of examples to properly calibrate their numerous hyper-parameters. For these situations, the data-expansion strategy is employed to artificially augment the training pool. Another powerful tool is Regularization, which works by assigning different penalties (or weights) to features, helping the model distinguish between genuinely meaningful variables and mere noise. \n\nAddressing real-world scenarios necessitates complicated models, as the final output is frequently influenced by scores of contributing factors. A truly well-generalized model must be capable of considering all potential features rather than arbitrarily discarding seemingly useless ones. This intrinsic complexity means that the sheer number of tunable parameters requires a commensurate volume of training data for proper adjustment. Consequently, the availability of data becomes the critical bottleneck. The conventional wisdom holds that greater data volume yields greater final accuracy. Yet, the acquisition of sufficiently large and high-quality data remains a costly and time-consuming burden in many fields, requiring specialized collection efforts and intensive human labor for precise labeling.' },
+            { id: 44, difficulty: 'advanced', model: 'gemini', topic: 'CRISPR', 
+                human: 'CRISPR/Cas9 edits genes by precisely cutting DNA and then harnessing natural DNA repair processes to modify the gene in the desired manner. The system has two components: the Cas9 enzyme and a guide RNA. CRISPR/Cas9 can make a single cut using one guide RNA; the cut is then repaired through natural processes, which can result in the addition or deletion of base pairs, leading to gene inactivation. \n\nA segment of DNA can be removed by using two guide RNAs that target separate sites; after cleavage the two separate ends are joined together while the intervening sequence is removed. Adding a genetic template alongside the CRISPR/Cas9 machinery can enable the cell to correct a gene or insert a new gene. \n\nWe are applying gene editing to treat disease in two primary ways: Genetic diseases: Targeting specific genes that cause or influence the course of a disease. Many diseases, both rare and common, have a genetic basis. The scientific understanding of how specific genes are involved in disease is advancing rapidly, offering the opportunity to use gene editing technologies to disrupt or correct disease-related genes. \n\nCell therapies: Engineering the next generation of cell therapies that can address an array of diseases. Cell therapies have begun to make a meaningful impact in numerous diseases, including cancers. With our technologies, we can engineer cell therapies with the aim of making them more effective, safe and widely available.', 
+                ai: 'The CRISPR/Cas9 system provides a revolutionary mechanism for gene editing by precisely severing the DNA helix, then leveraging the cell’s inherent repair machinery to implement specific modifications. This system operates using two core elements: the Cas9 enzyme, which acts as the molecular scissors, and a guide RNA, which directs the scissors to the target location. \n\nFor simple gene inactivation, a single guide RNA directs Cas9 to make one cut. The subsequent natural DNA repair often results in a random insertion or deletion of base pairs, effectively ""knocking out"" the gene. To excise a larger DNA segment, two guide RNAs are employed to target separate sites. After the resulting double cleavage, the cell joins the two detached ends while removing the intervening genetic sequence entirely. Crucially, by providing an additional genetic template alongside the CRISPR/Cas9 components, scientists can instruct the cell to correct a faulty gene or insert an entirely new therapeutic gene. \n\nOur application of this powerful technology focuses on two primary therapeutic avenues. First, treating genetic diseases involves targeting specific genes known to influence or directly cause inherited conditions. As our scientific understanding of the genetic basis of both rare and common diseases accelerates, gene editing offers an unprecedented opportunity to correct or disrupt disease-related genes at their source. Second, we are focused on advancing cell therapies by engineering them to be safer, more effective, and more broadly accessible, thereby enhancing their meaningful impact in areas like cancer treatment.' },
+            { id: 45, difficulty: 'advanced', model: 'gemini', topic: 'The Transformer Model', 
+                human: 'Transformer model is a type of neural network architecture designed to handle sequential data primarily for tasks such as language translation, text generation and many more. Unlike traditional recurrent neural networks (RNNs) or convolutional neural networks (CNNs), Transformers use attention mechanisms to capture relationships between all words in a sentence regardless of their distance from each other. \n\nThe attention mechanism is a technique that allows models to focus on specific parts of the input sequence when producing each element of the output sequence. It assigns different weights to different input elements enabling the model to prioritize certain information over others. This is particularly useful in tasks like language translation where the meaning of a word often depends on its context. In this article we will learn about different types of Transformer’s attention mechanism. \n\nThe Scaled Dot-Product Attention is the fundamental building block of the Transformer\'s attention mechanism. It involves three main components: queries (Q), keys (K) and values (V). The attention score is computed as the dot product of the query and key vectors, scaled by the square root of the dimension of the key vectors. This score is then passed through a softmax function to obtain the attention weights which are used to compute a weighted sum of the value vectors.', 
+                ai: 'The Transformer model is a state-of-the-art neural network architecture engineered to efficiently process sequential data, making it the foundational technology for tasks like language translation and advanced text generation. It represents a paradigm shift away from older recurrent (RNN) and convolutional (CNN) networks by employing attention mechanisms to establish dependencies between all elements in a sequence, irrespective of their physical distance within a sentence. \n\nThis crucial attention mechanism allows the model to concentrate its computational resources on the most relevant sections of the input sequence while generating each corresponding element in the output. It functions by assigning differential weights to various input components, effectively prioritizing certain pieces of information over others. This capability is absolutely indispensable for complex linguistic tasks, such as translation, where the precise context surrounding a single word critically influences its meaning. \n\nThe fundamental operation underpinning this process is the Scaled Dot-Product Attention. This operation relies on three primary vectors: queries (Q), keys (K), and values (V). The attention score is derived by calculating the dot product between the query and key vectors. This result is then scaled—divided by the square root of the key dimension—before being passed through a softmax function to generate the final attention weights. These weights are subsequently utilized to compute a weighted, aggregate sum of the value vectors, producing the final output.' }
+        ];
+
+        // Model-specific tells for feedback by difficulty level
+        const modelTells = {
+            beginner: {
+                chatgpt: [
+                    'Overuse of transition phrases: "Moreover," "In addition," "Furthermore," "Overall"',
+                    'Repetitive sentence structures starting with "It is important..."',
+                    'Generic, broad statements without specific details',
+                    'Overly formal academic tone',
+                    'Lack of concrete examples or specificity'
+                ],
+                claude: [
+                    'Frequent hedging: "It\'s worth noting," "Generally speaking," "That said"',
+                    'Structured bullet-point format in prose',
+                    'Consistent use of "Importantly," "Notably" as transitions',
+                    'Measured, cautious language',
+                    'Tendency to organize information into explicit lists'
+                ],
+                gemini: [
+                    'Phrase patterns: "It is important to note," "In conclusion," "Delving into"',
+                    'Structured progression with explicit topic sentences',
+                    'Educational/explanatory tone with clear categorization',
+                    'Tendency to end with broad statements about understanding',
+                    'Formulaic paragraph structures'
+                ]
+            },
+            intermediate: {
+                chatgpt: [
+                    'Repetitive use of "Moreover," "Furthermore," and "Overall"',
+                    'Generic statements with "remarkable" and "essential"',
+                    'Formulaic paragraph endings'
+                ],
+                claude: [
+                    'Frequent use of "typically" and "generally"',
+                    'Cautious hedging language throughout',
+                    'Structured, analytical tone'
+                ],
+                gemini: [
+                    'Educational tone with "It is crucial to understand"',
+                    'Structured categorization of information',
+                    'Tendency toward broad conclusive statements'
+                ]
+            },
+            advanced: {
+                chatgpt: [
+                    'Subtle overuse of "On the other hand"',
+                    'Tendency toward broad generalizations'
+                ],
+                claude: [
+                    'Measured, academic hedging language',
+                    'Structured analytical approach'
+                ],
+                gemini: [
+                    'Highly technical, explanatory tone',
+                    'Structured progression of complex ideas'
+                ]
+            }
+        };
+
+        const AcademicAIGame = () => {
+            const [gameState, setGameState] = useState('menu');
+            const [currentLevel, setCurrentLevel] = useState(1);
+            const [currentPair, setCurrentPair] = useState(0);
+            const [timeLeft, setTimeLeft] = useState(60);
+            const [selectedChoice, setSelectedChoice] = useState(null);
+            const [lockedIn, setLockedIn] = useState(false);
+            const [score, setScore] = useState({ correct: 0, total: 0 });
+            const [levelScores, setLevelScores] = useState({ 1: 0, 2: 0, 3: 0 });
+            const [currentPassages, setCurrentPassages] = useState(null);
+            const [streakCount, setStreakCount] = useState(0);
+            const [totalXP, setTotalXP] = useState(0);
+            const [levelGameData, setLevelGameData] = useState({});
+            const [usedPassageIds, setUsedPassageIds] = useState(new Set());
+
+            // Function to format text with paragraphs and bullet points
+            const formatText = (text) => {
+                if (!text) return "";
+                
+                // Split by double newlines for paragraphs
+                const paragraphs = text.split('\\n\\n');
+                
+                return paragraphs.map((paragraph, pIndex) => {
+                    // Check if paragraph contains bullet points
+                    if (paragraph.includes('\\n- ')) {
+                        const lines = paragraph.split('\\n');
+                        return (
+                            <div key={pIndex} className="mb-4">
+                                {lines.map((line, lIndex) => {
+                                    if (line.startsWith('- ')) {
+                                        return (
+                                            <div key={lIndex} className="ml-4 mb-1">
+                                                • {line.substring(2)}
+                                            </div>
+                                        );
+                                    } else if (line.trim()) {
+                                        return (
+                                            <p key={lIndex} className="mb-2">
+                                                {line}
+                                            </p>
+                                        );
+                                    }
+                                    return null;
+                                })}
+                            </div>
+                        );
+                    } else {
+                        // Regular paragraph
+                        return (
+                            <p key={pIndex} className="mb-4">
+                                {paragraph}
+                            </p>
+                        );
+                    }
+                });
+            };
+
+            // Function to format text as HTML string for dangerouslySetInnerHTML
+            const formatTextToHTML = (text) => {
+                if (!text) return '';
+                
+                // Split by double newlines to create paragraphs
+                const paragraphs = text.split('\\n\\n');
+                
+                return paragraphs.map(paragraph => {
+                    // Handle bullet points
+                    if (paragraph.includes('\\n- ')) {
+                        const lines = paragraph.split('\\n');
+                        let html = '<div class="mb-4">';
+                        
+                        lines.forEach(line => {
+                            if (line.startsWith('- ')) {
+                                html += `<div class="ml-4 mb-1">• ${line.substring(2)}</div>`;
+                            } else if (line.trim()) {
+                                html += `<p class="mb-2">${line}</p>`;
+                            }
+                        });
+                        
+                        html += '</div>';
+                        return html;
+                    } else {
+                        return `<p class="mb-4">${paragraph}</p>`;
+                    }
+                }).join('');
+            };
+
+            // Function to format AI model names properly
+            const formatModelName = (model) => {
+                const modelMap = {
+                    'chatgpt': "ChatGPT's",
+                    'claude': "Claude's", 
+                    'gemini': "Gemini's"
+                };
+                return modelMap[model] || model;
+            };
+
+            // Create game data with one passage from each AI model per level
+            const createGameLevel = (level) => {
+                const difficulties = { 1: 'beginner', 2: 'intermediate', 3: 'advanced' };
+                const currentDifficulty = difficulties[level];
+                const models = ['chatgpt', 'claude', 'gemini'];
+                
+                // Randomize the order of models for this level
+                const shuffledModels = [...models].sort(() => Math.random() - 0.5);
+                
+                // Filter passages by difficulty and exclude already used ones
+                const availablePassages = passageDatabase.filter(passage => 
+                    passage.difficulty === currentDifficulty && !usedPassageIds.has(passage.id)
+                );
+                
+                console.log(`Creating level ${level} (${currentDifficulty}). Available passages:`, availablePassages.length);
+                console.log('Used passage IDs:', Array.from(usedPassageIds));
+                
+                // Keep track of passages used in THIS level creation to avoid duplicates
+                const levelUsedIds = new Set([...usedPassageIds]);
+                
+                // Create one pair from each AI model (3 total pairs per level)
+                const pairs = shuffledModels.map((model, index) => {
+                    console.log(`Creating pair ${index + 1} with AI model: ${model.toUpperCase()}`);
+                    
+                    // Get available passages for this model
+                    const modelPassages = availablePassages.filter(passage => 
+                        passage.model === model && !levelUsedIds.has(passage.id)
+                    );
+                    
+                    if (modelPassages.length === 0) {
+                        console.warn(`No available ${model} passages for ${currentDifficulty} difficulty`);
+                        return null;
+                    }
+                    
+                    // Randomly select a passage from available passages for this model
+                    const randomIndex = Math.floor(Math.random() * modelPassages.length);
+                    const selectedPassage = modelPassages[randomIndex];
+                    console.log(`Selected passage ${selectedPassage.id} for pair ${index + 1}:`, selectedPassage.topic);
+                    console.log(`(Chosen randomly from ${modelPassages.length} available ${model.toUpperCase()} passages)`);
+                    
+                    // Track this passage as used
+                    levelUsedIds.add(selectedPassage.id);
+                    
+                    return {
+                        topic: selectedPassage.topic,
+                        difficulty: selectedPassage.difficulty,
+                        model: model,
+                        passageA: {
+                            text: selectedPassage.human,
+                            isAI: false,
+                            source: "Human Academic Writing"
+                        },
+                        passageB: {
+                            text: selectedPassage.ai,
+                            isAI: true,
+                            model: model,
+                            tells: modelTells[currentDifficulty][model]
+                        }
+                    };
+                }).filter(pair => pair !== null); // Remove any null pairs
+                
+                // Update the global used passages state
+                setUsedPassageIds(levelUsedIds);
+                
+                return {
+                    timeLimit: level === 1 ? 60 : level === 2 ? 45 : 30,
+                    pairs: pairs,
+                    totalPairs: pairs.length
+                };
+            };
+
+            // Get current level data with caching
+            const getCurrentLevelData = () => {
+                if (!levelGameData[currentLevel]) {
+                    const newLevelData = createGameLevel(currentLevel);
+                    setLevelGameData(prev => ({ ...prev, [currentLevel]: newLevelData }));
+                    return newLevelData;
+                }
+                return levelGameData[currentLevel];
+            };
+
+            // Clear level cache and reset used passages for new level
+            const clearLevelCacheAndResetUsed = () => {
+                // Clear all cached level data to force regeneration
+                setLevelGameData({});
+                // Don't reset used passages when advancing levels - we want to prevent duplicates across the entire game
+                console.log('Cleared level cache for new level generation');
+            };
+
+            // Clear level cache for retry (keeps used passages to prevent repetition)
+            const clearLevelCacheForRetry = () => {
+                // Clear only the current level's cache
+                setLevelGameData(prev => {
+                    const newData = { ...prev };
+                    delete newData[currentLevel];
+                    return newData;
+                });
+                console.log(`Cleared cache for level ${currentLevel} retry`);
+            };
+
+            // Clear all level cache
+            const clearLevelCache = () => {
+                setLevelGameData({});
+            };
+
+            const levelNames = { 1: "NEURAL NOVICE", 2: "PATTERN SCANNER", 3: "DETECTION MASTER" };
+
+            const ProfessorSuzan = ({ isActive, mood = 'neutral' }) => {
+                const getMoodColor = () => {
+                    switch(mood) {
+                        case 'happy': return 'from-green-400 to-emerald-500';
+                        case 'excited': return 'from-yellow-400 to-orange-500';
+                        default: return 'from-purple-500 to-pink-500';
+                    }
+                };
+
+                return (
+                    <div className="relative">
+                        <div className={`w-32 h-32 rounded-full bg-gradient-to-br ${getMoodColor()} flex items-center justify-center border-4 border-cyan-400 shadow-2xl`}>
+                            <Brain size={60} className="text-white" />
+                        </div>
+                        <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 bg-black/80 border border-cyan-400 px-3 py-1 rounded-full">
+                            <span className="text-xs text-cyan-400 font-mono">PROF. SUZAN v2.1</span>
+                        </div>
+                        {isActive && (
+                            <div className="absolute -top-2 -right-2 w-6 h-6 bg-green-400 rounded-full border-2 border-black animate-pulse flex items-center justify-center">
+                                <Activity size={12} className="text-black" />
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            useEffect(() => {
+                let interval;
+                if (gameState === 'playing' && !lockedIn && timeLeft > 0) {
+                    interval = setInterval(() => {
+                        setTimeLeft(prev => {
+                            if (prev <= 1) {
+                                handleTimeout();
+                                return 0;
+                            }
+                            return prev - 1;
+                        });
+                    }, 1000);
+                }
+                return () => clearInterval(interval);
+            }, [gameState, lockedIn, timeLeft]);
+
+            // Load current passage when game state changes to playing or when level/pair changes
+            useEffect(() => {
+                if (gameState === 'playing') {
+                    console.log(`Loading pair ${currentPair + 1} for Level ${currentLevel}`);
+                    
+                    const levelData = getCurrentLevelData(currentLevel);
+                    if (levelData && levelData.pairs[currentPair]) {
+                        const pair = levelData.pairs[currentPair];
+                        
+                        // Randomize passage order (50% chance human first)
+                        const isHumanFirst = Math.random() < 0.5;
+                        
+                        const humanPassage = {
+                            text: pair.passageA.text,
+                            isAI: false,
+                            source: pair.passageA.source
+                        };
+                        const aiPassage = {
+                            text: pair.passageB.text,
+                            isAI: true,
+                            model: pair.passageB.model,
+                            tells: pair.passageB.tells
+                        };
+                        
+                        setCurrentPassages({
+                            topic: pair.topic,
+                            difficulty: pair.difficulty,
+                            passageA: isHumanFirst ? humanPassage : aiPassage,
+                            passageB: isHumanFirst ? aiPassage : humanPassage,
+                            model: pair.model
+                        });
+                        
+                        setTimeLeft(levelData.timeLimit);
+                        setSelectedChoice(null);
+                        setLockedIn(false);
+                        console.log(`Loaded pair ${currentPair + 1}: ${pair.topic} (${pair.model.toUpperCase()})`);
+                    } else {
+                        console.error(`No pair found for level ${currentLevel}, pair ${currentPair}`);
+                    }
+                }
+            }, [gameState, currentLevel, currentPair]);
+
+            const handleTimeout = () => {
+                setLockedIn(true);
+                setScore(prev => ({ ...prev, total: prev.total + 1 }));
+                setStreakCount(0);
+                // Reset level progress on timeout
+                setLevelScores(prev => ({ ...prev, [currentLevel]: 0 }));
+                setTimeout(() => setGameState('timeout'), 1500);
+            };
+
+            const startGame = () => {
+                setGameState('playing');
+                setCurrentLevel(1);
+                setCurrentPair(0);
+                setScore({ correct: 0, total: 0 });
+                setLevelScores({ 1: 0, 2: 0, 3: 0 });
+                setStreakCount(0);
+                setTotalXP(0);
+                clearLevelCache(); // Clear any cached game data
+                setUsedPassageIds(new Set()); // Reset used passages for new game
+                // useEffect will handle loading the first passage
+            };
+
+            const handleChoice = (choice) => {
+                if (!lockedIn) {
+                    setSelectedChoice(choice);
+                }
+            };
+
+            const handleLockIn = () => {
+                if (selectedChoice && !lockedIn) {
+                    setLockedIn(true);
+                    
+                    const isCorrect = (selectedChoice === 'A' && !currentPassages.passageA.isAI) || 
+                                     (selectedChoice === 'B' && !currentPassages.passageB.isAI);
+                    
+                    const newScore = { ...score, total: score.total + 1 };
+                    const newLevelScores = { ...levelScores };
+                    
+                    if (isCorrect) {
+                        newScore.correct += 1;
+                        newLevelScores[currentLevel] += 1;
+                        setStreakCount(prev => prev + 1);
+                        setTotalXP(prev => prev + 25);
+                    } else {
+                        setStreakCount(0);
+                        // Reset level score on wrong answer (need 3 in a row to advance levels)
+                        newLevelScores[currentLevel] = 0;
+                    }
+                    
+                    setScore(newScore);
+                    setLevelScores(newLevelScores);
+                    
+                    setTimeout(() => setGameState('feedback'), 1500);
+                }
+            };
+
+            const nextRound = () => {
+                console.log(`Moving to next round. Current: Level ${currentLevel}, Pair ${currentPair + 1}`);
+                
+                const currentLevelData = getCurrentLevelData(currentLevel);
+                
+                // Move to next pair within current level
+                if (currentPair + 1 < currentLevelData.pairs.length) {
+                    setCurrentPair(prev => prev + 1);
+                    setSelectedChoice(null);
+                    setLockedIn(false);
+                    setTimeLeft(currentLevelData.timeLimit);
+                    setGameState('playing'); // This will trigger useEffect to load new passage
+                    console.log(`Moving to pair ${currentPair + 2} in level ${currentLevel}`);
+                    return;
+                }
+                
+                // Completed current level - check if we have enough correct answers (3 in a row)
+                if (levelScores[currentLevel] >= 3) {
+                    // Check if this was the final level
+                    if (currentLevel === 3) {
+                        setGameState('complete');
+                        console.log('Game completed!');
+                    } else {
+                        // Move to next level
+                        setGameState('levelUp');
+                        console.log(`Level ${currentLevel} completed! Moving to level ${currentLevel + 1}`);
+                    }
+                } else {
+                    // Need to retry the level - reset used passages for fresh content
+                    console.log(`Need more correct answers for level ${currentLevel}. Score: ${levelScores[currentLevel]}/3`);
+                    clearLevelCacheAndResetUsed(currentLevel);
+                    setCurrentPair(0);
+                    setSelectedChoice(null);
+                    setLockedIn(false);
+                    setTimeLeft(getCurrentLevelData(currentLevel).timeLimit);
+                    setGameState('playing'); // This will trigger useEffect to load new passage
+                }
+            };
+
+            const accuracy = score.total > 0 ? Math.round((score.correct / score.total) * 100) : 0;
+
+            if (gameState === 'menu') {
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-20">
+                            <div className="absolute inset-0" style={{
+                                backgroundImage: `
+                                  linear-gradient(cyan 1px, transparent 1px),
+                                  linear-gradient(90deg, cyan 1px, transparent 1px)
+                                `,
+                                backgroundSize: '50px 50px'
+                            }} />
+                        </div>
+                        
+                        <div className="relative z-10 flex flex-col items-center justify-center min-h-screen p-8">
+                            <div className="text-center mb-12">
+                                <h1 className="text-8xl font-bold mb-6 bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 bg-clip-text text-transparent">
+                                    NEURAL
+                                </h1>
+                                <h1 className="text-8xl font-bold mb-6 bg-gradient-to-r from-purple-600 via-pink-500 to-cyan-400 bg-clip-text text-transparent">
+                                    DETECTIVE
+                                </h1>
+                                <p className="text-2xl text-cyan-300 mb-2">ACADEMIC AI DETECTION PROTOCOL</p>
+                                <p className="text-lg text-gray-400">Engage Neural Networks • Analyze Patterns • Expose Artificial Intelligence</p>
+                            </div>
+
+                            <div className="bg-gray-900 border-2 border-cyan-400 p-8 rounded-lg mb-8 max-w-2xl">
+                                <h2 className="text-2xl font-bold mb-4 text-cyan-400">MISSION BRIEFING</h2>
+                                <div className="space-y-4 text-gray-300">
+                                    <p>• Compare AI vs Human academic passages</p>
+                                    <p>• Identify neural writing patterns</p>
+                                    <p>• Learn from Professor Suzan AI</p>
+                                    <p>• Earn XP and build detection streaks</p>
+                                </div>
+                            </div>
+
+                            <button
+                                onClick={startGame}
+                                className="bg-gradient-to-r from-cyan-500 to-blue-600 text-black px-16 py-6 text-2xl font-bold rounded-lg transform transition-all duration-300 hover:scale-105"
+                            >
+                                INITIALIZE NEURAL SCAN
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'playing') {
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-20">
+                            <div className="absolute inset-0" style={{
+                                backgroundImage: `
+                                  linear-gradient(cyan 1px, transparent 1px),
+                                  linear-gradient(90deg, cyan 1px, transparent 1px)
+                                `,
+                                backgroundSize: '50px 50px'
+                            }} />
+                        </div>
+                        
+                        <div className="relative z-10 p-6">
+                            <div className="flex justify-between items-center mb-8 p-6 bg-black/80 border-2 border-cyan-400 rounded-lg">
+                                <div className="flex items-center space-x-8">
+                                    <div className="px-6 py-3 rounded-lg bg-gradient-to-r from-green-400 to-cyan-500 text-black font-bold text-xl flex items-center space-x-2">
+                                        <Brain size={24} />
+                                        <span>LEVEL {currentLevel}: {levelNames[currentLevel]}</span>
+                                    </div>
+                                    
+                                    <div className="px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold text-lg flex items-center space-x-2">
+                                        <Target size={20} />
+                                        <span>PAIR {currentPair + 1}/3</span>
+                                    </div>
+                                    
+                                    <div className="flex items-center space-x-3 bg-black/60 px-4 py-2 rounded-lg border border-cyan-400">
+                                        <Target size={24} className="text-cyan-400" />
+                                        <span className="text-xl font-bold">ACCURACY: {accuracy}%</span>
+                                    </div>
+
+                                    <button
+                                        onClick={() => setGameState('menu')}
+                                        className="flex items-center space-x-2 px-4 py-2 bg-red-600/80 hover:bg-red-600 border border-red-400 rounded-lg text-white transition-all"
+                                    >
+                                        <AlertTriangle size={16} />
+                                        <span className="font-bold">QUIT</span>
+                                    </button>
+                                </div>
+                                
+                                <div className="flex items-center space-x-3">
+                                    <Clock size={32} className={timeLeft <= 10 ? 'text-red-400' : 'text-cyan-400'} />
+                                    <div className={`text-4xl font-bold font-mono ${timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-cyan-400'}`}>
+                                        {timeLeft}s
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-between items-center mb-8">
+                                <div className="bg-black/90 border-2 border-cyan-400 rounded-lg p-4">
+                                    <div className="flex items-center space-x-4">
+                                        <div className="text-center">
+                                            <div className="text-cyan-400 font-mono text-xs">XP</div>
+                                            <div className="text-white font-bold text-lg">{totalXP}</div>
+                                        </div>
+                                        {streakCount > 0 && (
+                                            <div className="text-center">
+                                                <div className="text-orange-400 font-mono text-xs">STREAK</div>
+                                                <div className="text-orange-400 font-bold text-lg flex items-center">
+                                                    <Zap size={16} className="mr-1" />
+                                                    {streakCount}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                
+                                <div className="bg-black/90 border-2 border-cyan-400 px-8 py-4 rounded-lg">
+                                    <h2 className="text-4xl font-bold text-cyan-300 mb-2 flex items-center justify-center space-x-3">
+                                        <Binary size={32} />
+                                        <span>ANALYZING: {currentPassages?.topic}</span>
+                                        <Binary size={32} />
+                                    </h2>
+                                    <p className="text-gray-400 text-lg">Neural Pattern Detection Protocol Active</p>
+                                </div>
+                                
+                                <div></div> {/* Spacer for flexbox balance */}
+                            </div>
+
+                            <div className="grid lg:grid-cols-2 gap-8 mb-8">
+                                {['A', 'B'].map((letter) => {
+                                    const passage = currentPassages?.[`passage${letter}`];
+                                    const isSelected = selectedChoice === letter;
+                                    return (
+                                        <div key={letter} className="relative">
+                                            <div
+                                                className={`border-2 p-8 rounded-lg cursor-pointer transition-all duration-500 ${
+                                                    isSelected 
+                                                        ? 'border-orange-400 bg-orange-900/20 transform scale-105' 
+                                                        : 'border-cyan-400 bg-black/60 hover:border-cyan-300'
+                                                } ${lockedIn ? 'cursor-not-allowed opacity-75' : ''}`}
+                                                onClick={() => handleChoice(letter)}
+                                            >
+                                                <div className="flex items-center justify-between mb-6">
+                                                    <div className="text-3xl font-bold">NEURAL SCAN {letter}</div>
+                                                    {isSelected && (
+                                                        <div className="w-8 h-8 rounded-full bg-gradient-to-r from-orange-400 to-red-500 flex items-center justify-center animate-pulse">
+                                                            <div className="w-4 h-4 rounded-full bg-black"></div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                
+                                                <div 
+                                                    className="text-gray-300 leading-relaxed text-lg mb-4"
+                                                    dangerouslySetInnerHTML={{ __html: formatTextToHTML(passage?.text) }}
+                                                ></div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="flex justify-center">
+                                <button
+                                    onClick={handleLockIn}
+                                    disabled={!selectedChoice || lockedIn}
+                                    className={`flex items-center space-x-4 px-12 py-6 text-2xl font-bold rounded-lg transition-all duration-300 ${
+                                        selectedChoice && !lockedIn
+                                            ? 'bg-gradient-to-r from-red-600 to-orange-600 text-white hover:scale-105 border-2 border-red-400'
+                                            : 'bg-gray-700 text-gray-500 cursor-not-allowed border-2 border-gray-600'
+                                    }`}
+                                >
+                                    <Lock size={32} />
+                                    <span>{lockedIn ? 'NEURAL SCAN LOCKED' : 'LOCK NEURAL SCAN'}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'feedback') {
+                const humanPassage = currentPassages.passageA.isAI ? currentPassages.passageB : currentPassages.passageA;
+                const aiPassage = currentPassages.passageA.isAI ? currentPassages.passageA : currentPassages.passageB;
+                const humanLetter = currentPassages.passageA.isAI ? 'B' : 'A';
+                const wasCorrect = selectedChoice === humanLetter;
+
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-20">
+                            <div className="absolute inset-0" style={{
+                                backgroundImage: `
+                                  linear-gradient(cyan 1px, transparent 1px),
+                                  linear-gradient(90deg, cyan 1px, transparent 1px)
+                                `,
+                                backgroundSize: '50px 50px'
+                            }} />
+                        </div>
+                        
+                        <div className="relative z-10 p-6">
+                            <div className="max-w-7xl mx-auto">
+                                <div className="text-center mb-10">
+                                    <div className={`inline-block px-10 py-6 rounded-lg text-3xl font-bold border-4 ${
+                                        wasCorrect 
+                                            ? 'bg-green-600 text-white border-green-400' 
+                                            : 'bg-red-600 text-white border-red-400'
+                                    }`}>
+                                        <div className="flex items-center space-x-4">
+                                            {wasCorrect ? (
+                                                <>
+                                                    <Shield size={32} />
+                                                    <span>✓ NEURAL PATTERN DETECTED</span>
+                                                    <Shield size={32} />
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <AlertTriangle size={32} />
+                                                    <span>✗ PATTERN ANALYSIS FAILED</span>
+                                                    <AlertTriangle size={32} />
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                    
+                                    <p className="text-2xl mt-6 text-gray-300">
+                                        You selected Scan {selectedChoice || 'TIMEOUT'}. Human pattern was in Scan {humanLetter}.
+                                    </p>
+                                </div>
+
+                                <div className="mb-10 flex items-start space-x-6">
+                                    <ProfessorSuzan isActive={true} mood={wasCorrect ? 'happy' : 'thinking'} />
+                                    
+                                    <div className="flex-1 bg-purple-900/30 border-2 border-purple-400 rounded-lg p-8">
+                                        <div className="flex items-center space-x-4 mb-6">
+                                            <Star className="text-yellow-400" size={28} />
+                                            <h3 className="text-3xl font-bold text-purple-400">PROFESSOR SUZAN'S NEURAL ANALYSIS</h3>
+                                            <Star className="text-yellow-400" size={28} />
+                                        </div>
+                                        
+                                        <div className="text-gray-300 space-y-4">
+                                            <p className="text-xl font-semibold text-cyan-300">
+                                                {formatModelName(aiPassage.model)} Signatures:
+                                            </p>
+                                            
+                                            <ul className="space-y-3 ml-8">
+                                                {aiPassage.tells?.map((tell, index) => (
+                                                    <li key={index} className="flex items-start space-x-3">
+                                                        <AlertTriangle className="text-orange-400 mt-1" size={18} />
+                                                        <span className="text-cyan-300 text-lg">{tell}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            
+                                            <div className="mt-6 p-6 bg-blue-900/30 rounded-lg border-l-4 border-blue-400">
+                                                <p className="text-blue-300 font-semibold text-lg mb-2">NEURAL LEARNING MODULE:</p>
+                                                <p className="text-gray-300 text-lg">
+                                                    {wasCorrect 
+                                                        ? `Excellent pattern recognition! You successfully identified the AI's characteristic ${formatModelName(aiPassage.model).replace("'s", "")} signatures. Continue developing these detection skills!`
+                                                        : `The AI patterns can be subtle! Look for formal language, generic statements, and lack of personal details. Human writing shows more personality and specific experiences.`
+                                                    }
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="text-center">
+                                    <button
+                                        onClick={nextRound}
+                                        className="bg-gradient-to-r from-cyan-500 to-blue-600 text-black px-12 py-6 text-2xl font-bold rounded-lg transform transition-all duration-300 hover:scale-105 flex items-center space-x-4 mx-auto"
+                                    >
+                                        <Activity size={28} />
+                                        <span>CONTINUE NEURAL ANALYSIS</span>
+                                        <Activity size={28} />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'timeout') {
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-20">
+                            <div className="absolute inset-0" style={{
+                                backgroundImage: `
+                                  linear-gradient(cyan 1px, transparent 1px),
+                                  linear-gradient(90deg, cyan 1px, transparent 1px)
+                                `,
+                                backgroundSize: '50px 50px'
+                            }} />
+                        </div>
+                        
+                        <div className="relative z-10 p-6">
+                            <div className="max-w-7xl mx-auto">
+                                <div className="text-center mb-10">
+                                    <div className="inline-block px-10 py-6 rounded-lg text-3xl font-bold border-4 bg-orange-600 text-white border-orange-400">
+                                        <div className="flex items-center space-x-4">
+                                            <Clock size={32} />
+                                            <span>⚠ NEURAL SCAN TIMEOUT</span>
+                                            <Clock size={32} />
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="text-2xl mt-6 text-orange-400">
+                                        Analysis time exceeded - scan incomplete
+                                    </div>
+                                    
+                                    <div className="text-xl mt-4 text-cyan-300">
+                                        Level progress has been reset. Try again!
+                                    </div>
+                                </div>
+                                
+                                <div className="bg-black/90 border-2 border-cyan-400 p-8 rounded-lg text-center">
+                                    <h3 className="text-2xl font-bold mb-4 text-cyan-400">Analysis Summary</h3>
+                                    
+                                    <div className="grid grid-cols-2 gap-8 mb-6">
+                                        <div className="text-center">
+                                            <div className="text-3xl font-bold text-white">{score.correct}</div>
+                                            <div className="text-cyan-400">Patterns Detected</div>
+                                        </div>
+                                        <div className="text-center">
+                                            <div className="text-3xl font-bold text-white">{accuracy}%</div>
+                                            <div className="text-cyan-400">Detection Rate</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <button 
+                                        onClick={() => {
+                                            setGameState('playing');
+                                            // useEffect will handle loading the passage
+                                        }}
+                                        className="bg-cyan-500 hover:bg-cyan-400 text-black px-8 py-3 rounded-lg font-bold text-xl transition duration-300"
+                                    >
+                                        RETRY ANALYSIS
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'levelUp') {
+                const levelNames = ['NEURAL NOVICE', 'PATTERN SCANNER', 'DETECTION MASTER'];
+                const newLevelNames = ['PATTERN SCANNER', 'DETECTION MASTER', 'AI DETECTION EXPERT'];
+                const promotionMessages = [
+                    'Excellent work! Your foundational skills in AI detection are solid. You\'ve successfully identified the basic patterns that distinguish human from artificial writing.',
+                    'Outstanding progress! You\'ve developed sophisticated pattern recognition abilities. Your analytical skills have improved significantly.',
+                    'Exceptional performance! You\'ve mastered advanced AI detection techniques. You are now ready for the most challenging analyses.'
+                ];
+                const complexityWarnings = [
+                    'As you advance to Pattern Scanner level, the passages will become more sophisticated and nuanced. You\'ll have 45 seconds per analysis instead of 60.',
+                    'Welcome to Detection Master level! The passages are now highly complex with subtle differences. You\'ll need to work quickly with only 30 seconds per analysis.',
+                    'You\'ve reached the pinnacle of AI detection mastery! Congratulations on completing the training protocol.'
+                ];
+                
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono relative overflow-hidden">
+                        <div className="absolute inset-0 opacity-20">
+                            <div className="absolute inset-0" style={{
+                                backgroundImage: `
+                                  linear-gradient(cyan 1px, transparent 1px),
+                                  linear-gradient(90deg, cyan 1px, transparent 1px)
+                                `,
+                                backgroundSize: '50px 50px'
+                            }} />
+                        </div>
+                        
+                        <div className="relative z-10 p-6 min-h-screen flex items-center justify-center">
+                            <div className="max-w-5xl text-center">
+                                <div className="mb-8">
+                                    <div className="text-8xl font-bold mb-4 animate-pulse bg-gradient-to-r from-green-400 via-cyan-500 to-purple-600 bg-clip-text text-transparent">
+                                        PROMOTION!
+                                    </div>
+                                    
+                                    <div className="text-4xl font-bold text-green-400 mb-6">
+                                        {levelNames[currentLevel - 1]} → {newLevelNames[currentLevel - 1]}
+                                    </div>
+                                </div>
+                                
+                                {/* Professor Suzan's Promotion Message */}
+                                <div className="mb-10 flex items-start space-x-6">
+                                    <ProfessorSuzan isActive={true} mood="happy" />
+                                    
+                                    <div className="flex-1 bg-purple-900/30 border-2 border-purple-400 rounded-lg p-8">
+                                        <div className="flex items-center space-x-4 mb-6">
+                                            <Star className="text-yellow-400" size={28} />
+                                            <h3 className="text-3xl font-bold text-purple-400">PROFESSOR SUZAN'S PROMOTION NOTICE</h3>
+                                            <Star className="text-yellow-400" size={28} />
+                                        </div>
+                                        
+                                        <div className="text-gray-300 space-y-4">
+                                            <p className="text-xl text-cyan-300 font-semibold mb-4">
+                                                🎉 Congratulations on your promotion!
+                                            </p>
+                                            
+                                            <p className="text-lg text-gray-300 leading-relaxed">
+                                                {promotionMessages[currentLevel - 1]}
+                                            </p>
+                                            
+                                            {currentLevel < 3 && (
+                                                <div className="mt-6 p-6 bg-orange-900/30 rounded-lg border-l-4 border-orange-400">
+                                                    <p className="text-orange-300 font-semibold text-lg mb-2">⚠️ INCREASED DIFFICULTY AHEAD:</p>
+                                                    <p className="text-gray-300 text-lg">
+                                                        {complexityWarnings[currentLevel - 1]}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div className="bg-black/90 border-2 border-green-400 p-8 rounded-lg mb-8">
+                                    <h3 className="text-2xl font-bold mb-6 text-green-400">Level {currentLevel} Complete!</h3>
+                                    
+                                    <div className="grid grid-cols-3 gap-6 mb-6">
+                                        <div className="text-center">
+                                            <div className="text-3xl font-bold text-white">{score.correct}</div>
+                                            <div className="text-cyan-400">Patterns Detected</div>
+                                        </div>
+                                        <div className="text-center">
+                                            <div className="text-3xl font-bold text-white">{accuracy}%</div>
+                                            <div className="text-cyan-400">Detection Rate</div>
+                                        </div>
+                                        <div className="text-center">
+                                            <div className="text-3xl font-bold text-white">{totalXP}</div>
+                                            <div className="text-cyan-400">Total XP</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <button 
+                                        onClick={() => {
+                                            setCurrentLevel(currentLevel + 1);
+                                            setCurrentPair(0);
+                                            setGameState('playing');
+                                        }}
+                                        className="bg-green-500 hover:bg-green-400 text-black px-8 py-3 rounded-lg font-bold text-xl transition duration-300"
+                                    >
+                                        {currentLevel < 3 ? `BEGIN ${newLevelNames[currentLevel - 1]} TRAINING` : 'COMPLETE TRAINING'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'complete') {
+                return (
+                    <div className="min-h-screen bg-black text-cyan-400 font-mono p-6">
+                        <div className="max-w-4xl mx-auto text-center">
+                            <h1 className="text-6xl font-bold mb-8 bg-gradient-to-r from-green-400 via-cyan-500 to-purple-600 bg-clip-text text-transparent">
+                                NEURAL PROTOCOL COMPLETE
+                            </h1>
+                            
+                            <div className="bg-black/90 border-2 border-green-400 p-12 rounded-lg mb-16">
+                                <div className="text-7xl font-bold text-green-400 mb-6">EXPERT</div>
+                                <div className="text-2xl text-gray-400 mb-8">AI DETECTION TRAINING COMPLETE</div>
+                                
+                                <div className="grid md:grid-cols-3 gap-8 mb-8">
+                                    <div className="text-center p-6 border border-green-400 rounded-lg bg-green-900/10">
+                                        <div className="text-3xl font-bold text-green-400 mb-2">{score.correct}/{score.total}</div>
+                                        <div className="text-sm text-gray-400">PATTERNS DETECTED</div>
+                                    </div>
+                                    <div className="text-center p-6 border border-cyan-400 rounded-lg bg-cyan-900/10">
+                                        <div className="text-3xl font-bold text-cyan-400 mb-2">{accuracy}%</div>
+                                        <div className="text-sm text-gray-400">DETECTION ACCURACY</div>
+                                    </div>
+                                    <div className="text-center p-6 border border-yellow-400 rounded-lg bg-yellow-900/10">
+                                        <div className="text-3xl font-bold text-yellow-400 mb-2">{totalXP}</div>
+                                        <div className="text-sm text-gray-400">TOTAL XP EARNED</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="bg-black/90 border-2 border-purple-400 p-8 rounded-lg mb-8">
+                                <h2 className="text-3xl font-bold text-purple-400 mb-6">EDUCATIONAL SUMMARY</h2>
+                                <div className="text-left space-y-4 text-gray-300">
+                                    <h3 className="text-xl font-bold text-cyan-400">Training Goals Achieved:</h3>
+                                    <ul className="space-y-2 ml-6">
+                                        <li className="flex items-start space-x-2">
+                                            <span className="text-green-400">•</span>
+                                            <span>Learned to identify AI-generated academic text patterns across different models (ChatGPT, Claude, Gemini)</span>
+                                        </li>
+                                        <li className="flex items-start space-x-2">
+                                            <span className="text-green-400">•</span>
+                                            <span>Developed skills to recognize formal language, generic statements, and lack of personal details in AI writing</span>
+                                        </li>
+                                        <li className="flex items-start space-x-2">
+                                            <span className="text-green-400">•</span>
+                                            <span>Practiced distinguishing human writing characteristics like personality, specific experiences, and natural flow</span>
+                                        </li>
+                                        <li className="flex items-start space-x-2">
+                                            <span className="text-green-400">•</span>
+                                            <span>Enhanced critical thinking skills for academic integrity and media literacy in the AI age</span>
+                                        </li>
+                                    </ul>
+                                    
+                                    <div className="mt-6 p-4 bg-blue-900/30 rounded-lg border-l-4 border-blue-400">
+                                        <p className="text-blue-300 font-semibold mb-2">Real-World Application:</p>
+                                        <p>These detection skills are valuable for educators, students, and professionals who need to identify AI-generated content in academic and professional contexts, supporting academic integrity and informed decision-making.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button
+                                onClick={() => setGameState('menu')}
+                                className="bg-gradient-to-r from-cyan-500 to-blue-600 text-black px-16 py-8 text-3xl font-bold rounded-lg transform transition-all duration-300 hover:scale-105"
+                            >
+                                RESTART NEURAL PROTOCOL
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return null;
+        };
+
+        ReactDOM.render(<AcademicAIGame />, document.getElementById('root'));
+    </script>
+</body>
+</html>
